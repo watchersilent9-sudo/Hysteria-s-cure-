@@ -2,7 +2,8 @@
  * Hysteria's Cure — Practice Question Engine
  * Local-first question loading, seven-star selection,
  * scoring, explanations, mistake tracking and progress saving.
- * Includes automatic XP progression and subject/topic statistics.
+ * Includes automatic XP progression, subject/topic statistics,
+ * answer streaks and enhanced practice feedback.
  */
 
 import { selectPracticeSetAsync } from "./question-selector.js";
@@ -190,6 +191,11 @@ let sessionXP = 0;
 
 let questionsAnswered = 0;
 let correctAnswers = 0;
+
+let currentAnswerStreak = 0;
+let bestAnswerStreak = 0;
+let dailyPracticeStreak = 0;
+
 let incorrectQuestions = [];
 
 /*
@@ -213,6 +219,83 @@ let resultsArea = null;
 function getSessionPointsChange() {
   return sessionPointsEarned - sessionPointPenalties;
 }
+
+/* -------------------------------------------------------
+   STREAK SYSTEM
+------------------------------------------------------- */
+
+function updateStreakDisplay() {
+  const current = $("streak-current");
+  const best = $("streak-best");
+  const daily = $("streak-daily");
+
+  if (current) {
+    current.textContent = String(currentAnswerStreak);
+  }
+
+  if (best) {
+    best.textContent = String(bestAnswerStreak);
+  }
+
+  if (daily) {
+    daily.textContent = String(dailyPracticeStreak);
+  }
+}
+
+function getLocalDateKey(date = new Date()) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
+}
+
+function getYesterdayDateKey() {
+  const yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
+
+  return getLocalDateKey(yesterday);
+}
+
+async function loadStreakProfile() {
+  const user = auth.currentUser;
+
+  if (!user) {
+    bestAnswerStreak = 0;
+    dailyPracticeStreak = 0;
+    updateStreakDisplay();
+    return;
+  }
+
+  try {
+    const snapshot = await get(
+      ref(database, `users/${user.uid}/progress`)
+    );
+
+    const data = snapshot.val() || {};
+
+    bestAnswerStreak = Math.max(
+      0,
+      Number(data.bestAnswerStreak) || 0
+    );
+
+    dailyPracticeStreak = Math.max(
+      0,
+      Number(data.dailyPracticeStreak) || 0
+    );
+
+    updateStreakDisplay();
+  } catch (error) {
+    console.warn(
+      "Could not load streak profile:",
+      error
+    );
+  }
+}
+
+/* -------------------------------------------------------
+   GENERAL UTILITIES
+------------------------------------------------------- */
 
 function createElement(tag, className = "", text = "") {
   const element = document.createElement(tag);
@@ -274,6 +357,10 @@ function updateCatalogueStatus() {
   }
 }
 
+/* -------------------------------------------------------
+   DIFFICULTY SELECTION
+------------------------------------------------------- */
+
 function selectDifficulty(level) {
   const difficulty = Number(level);
 
@@ -288,7 +375,8 @@ function selectDifficulty(level) {
   selectedDifficulty = difficulty;
 
   starSelector?.querySelectorAll("[data-level]").forEach(button => {
-    const selected = Number(button.dataset.level) === difficulty;
+    const selected =
+      Number(button.dataset.level) === difficulty;
 
     button.classList.toggle("selected", selected);
     button.setAttribute("aria-pressed", String(selected));
@@ -309,6 +397,10 @@ starSelector?.addEventListener("click", event => {
 });
 
 selectDifficulty(selectedDifficulty);
+
+/* -------------------------------------------------------
+   MATERIALS DISPLAY
+------------------------------------------------------- */
 
 materialsInput?.addEventListener("change", () => {
   if (!fileList) return;
@@ -336,6 +428,10 @@ materialsInput?.addEventListener("change", () => {
     "Files are listed only. Uploading and extracting document contents are not implemented yet."
   );
 });
+
+/* -------------------------------------------------------
+   QUESTION INTERFACE
+------------------------------------------------------- */
 
 function createQuestionInterface() {
   if (!mainContainer) return;
@@ -375,6 +471,10 @@ function createQuestionInterface() {
   resultsArea.hidden = true;
 }
 
+/* -------------------------------------------------------
+   SESSION RESET
+------------------------------------------------------- */
+
 function resetSession() {
   currentQuestions = [];
   currentQuestionIndex = 0;
@@ -385,6 +485,8 @@ function resetSession() {
 
   questionsAnswered = 0;
   correctAnswers = 0;
+
+  currentAnswerStreak = 0;
   incorrectQuestions = [];
 
   sessionSubjectStats = new Map();
@@ -393,6 +495,8 @@ function resetSession() {
   answeringQuestion = false;
   sessionFinished = false;
   savingSession = false;
+
+  updateStreakDisplay();
 
   if (questionArea) {
     questionArea.replaceChildren();
@@ -404,6 +508,10 @@ function resetSession() {
     resultsArea.hidden = true;
   }
 }
+
+/* -------------------------------------------------------
+   FACTION LOADING
+------------------------------------------------------- */
 
 async function loadUserFaction() {
   const user = auth.currentUser;
@@ -436,6 +544,10 @@ async function loadUserFaction() {
 
   return currentFaction;
 }
+
+/* -------------------------------------------------------
+   QUESTION LOADING
+------------------------------------------------------- */
 
 async function loadQuestions() {
   if (loadingQuestions) return;
@@ -498,6 +610,8 @@ async function loadQuestions() {
       factionPromise,
       new Promise(resolve => setTimeout(resolve, 2500))
     ]);
+
+    await loadStreakProfile();
 
     window.dispatchEvent(
       new CustomEvent("hc:faction-loaded", {
@@ -614,6 +728,10 @@ function isUsableQuestion(question) {
   );
 }
 
+/* -------------------------------------------------------
+   QUESTION RENDERING
+------------------------------------------------------- */
+
 function renderCurrentQuestion() {
   if (!questionArea) return;
 
@@ -625,8 +743,66 @@ function renderCurrentQuestion() {
   answeringQuestion = false;
 
   const question = currentQuestions[currentQuestionIndex];
+  const difficulty = Number(question.difficulty) || 1;
+  const pointsAvailable = rewardPoints[difficulty] ?? 2;
 
   questionArea.replaceChildren();
+  questionArea.classList.add("question-card-live");
+
+  /*
+   * Progress indicator
+   */
+
+  const progressWrap = createElement(
+    "div",
+    "question-progress-wrap"
+  );
+
+  const progressMeta = createElement(
+    "div",
+    "question-progress-meta"
+  );
+
+  progressMeta.appendChild(
+    createElement(
+      "span",
+      "",
+      `QUESTION ${currentQuestionIndex + 1} / ${currentQuestions.length}`
+    )
+  );
+
+  const completion = Math.round(
+    ((currentQuestionIndex + 1) / currentQuestions.length) * 100
+  );
+
+  progressMeta.appendChild(
+    createElement(
+      "span",
+      "",
+      `${completion}%`
+    )
+  );
+
+  const progressTrack = createElement(
+    "div",
+    "question-progress-track"
+  );
+
+  const progressFill = createElement(
+    "div",
+    "question-progress-fill"
+  );
+
+  progressFill.style.width = `${completion}%`;
+
+  progressTrack.appendChild(progressFill);
+  progressWrap.append(progressMeta, progressTrack);
+
+  questionArea.appendChild(progressWrap);
+
+  /*
+   * Question metadata
+   */
 
   const header = createElement("div", "question-header");
 
@@ -642,7 +818,7 @@ function renderCurrentQuestion() {
     createElement(
       "p",
       "hint",
-      `${question.subject || "General"} · ${question.topic || "General"} · ${question.difficulty}★`
+      `${question.subject || "General"} · ${question.topic || "General"} · ${difficulty}★`
     )
   );
 
@@ -650,15 +826,31 @@ function renderCurrentQuestion() {
     createElement(
       "p",
       "hint",
-      `Points available: ${rewardPoints[question.difficulty]}`
+      `Points available: ${pointsAvailable}`
     )
   );
 
   questionArea.appendChild(header);
 
   questionArea.appendChild(
-    createElement("h2", "question-text", question.question)
+    createElement(
+      "p",
+      "question-eyebrow",
+      "YOUR NEXT CHALLENGE"
+    )
   );
+
+  questionArea.appendChild(
+    createElement(
+      "h2",
+      "question-text",
+      question.question
+    )
+  );
+
+  /*
+   * Answer options
+   */
 
   const optionsContainer = createElement(
     "div",
@@ -686,11 +878,23 @@ function renderCurrentQuestion() {
 
   questionArea.appendChild(optionsContainer);
 
-  const feedback = createElement("div", "answer-feedback");
+  /*
+   * Answer feedback
+   */
+
+  const feedback = createElement(
+    "div",
+    "answer-feedback"
+  );
+
   feedback.id = "answer-feedback";
   feedback.setAttribute("aria-live", "polite");
 
   questionArea.appendChild(feedback);
+
+  /*
+   * Next question button
+   */
 
   const nextButton = createElement(
     "button",
@@ -716,6 +920,10 @@ function renderCurrentQuestion() {
 
   questionArea.appendChild(nextButton);
 
+  /*
+   * Finish button
+   */
+
   const finishButton = createElement(
     "button",
     "finish-practice",
@@ -723,18 +931,22 @@ function renderCurrentQuestion() {
   );
 
   finishButton.type = "button";
+
   finishButton.addEventListener("click", finishSession);
 
   questionArea.appendChild(finishButton);
 }
 
-/*
- * Add one answered question to the current session's statistics.
- */
+/* -------------------------------------------------------
+   SUBJECT AND TOPIC PERFORMANCE
+------------------------------------------------------- */
 
 function recordSessionPerformance(question, isCorrect) {
-  const subject = String(question.subject || "General").trim() || "General";
-  const topic = String(question.topic || "General").trim() || "General";
+  const subject =
+    String(question.subject || "General").trim() || "General";
+
+  const topic =
+    String(question.topic || "General").trim() || "General";
 
   const subjectKey = safeStatKey(subject);
   const topicKey = safeStatKey(topic);
@@ -798,10 +1010,9 @@ function safeStatKey(value) {
   );
 }
 
-/*
- * Save aggregated subject and topic statistics.
- * Transactions prevent concurrent sessions from overwriting totals.
- */
+/* -------------------------------------------------------
+   SAVE SUBJECT AND TOPIC STATISTICS
+------------------------------------------------------- */
 
 async function savePerformanceStats(user) {
   const writes = [];
@@ -885,6 +1096,10 @@ async function savePerformanceStats(user) {
   return failedWrites.length === 0;
 }
 
+/* -------------------------------------------------------
+   ANSWER FEEDBACK AND STREAK UPDATES
+------------------------------------------------------- */
+
 function checkAnswer(selectedIndex) {
   if (answeringQuestion || sessionFinished) return;
 
@@ -905,6 +1120,23 @@ function checkAnswer(selectedIndex) {
 
   questionsAnswered++;
 
+  /*
+   * Update consecutive correct-answer streak.
+   */
+
+  if (isCorrect) {
+    currentAnswerStreak++;
+
+    bestAnswerStreak = Math.max(
+      bestAnswerStreak,
+      currentAnswerStreak
+    );
+  } else {
+    currentAnswerStreak = 0;
+  }
+
+  updateStreakDisplay();
+
   recordSessionPerformance(question, isCorrect);
 
   const experience =
@@ -922,13 +1154,77 @@ function checkAnswer(selectedIndex) {
     sessionPointsEarned += earnedPoints;
     sessionXP += earnedPoints;
 
-    feedback?.appendChild(
+    const celebrations = [
+      ["🎯", "Bullseye! That's exactly right."],
+      ["🔥", "You're on fire! Keep that momentum."],
+      ["⚡", "Brilliant! Quick thinking."],
+      ["🧠", "Knowledge unlocked!"],
+      ["🚀", "Another one secured!"],
+      ["🏆", "Excellent work. Keep progressing."],
+      ["✨", "Beautifully done!"],
+      ["💡", "You connected the dots!"]
+    ];
+
+    const celebration =
+      celebrations[
+        Math.floor(Math.random() * celebrations.length)
+      ];
+
+    const reaction = createElement(
+      "div",
+      "answer-celebration"
+    );
+
+    reaction.appendChild(
       createElement(
-        "p",
-        "success-msg",
-        `${experience.correct} You earned ${earnedPoints} points and ${earnedPoints} XP.`
+        "span",
+        "celebration-emoji",
+        celebration[0]
       )
     );
+
+    const copy = createElement(
+      "div",
+      "celebration-copy"
+    );
+
+    copy.appendChild(
+      createElement(
+        "strong",
+        "",
+        celebration[1]
+      )
+    );
+
+    copy.appendChild(
+      createElement(
+        "p",
+        "",
+        `${experience.correct} +${earnedPoints} points · +${earnedPoints} XP`
+      )
+    );
+
+    if (currentAnswerStreak >= 3) {
+      copy.appendChild(
+        createElement(
+          "p",
+          "streak-callout",
+          `🔥 ${currentAnswerStreak} correct answers in a row!`
+        )
+      );
+    } else if (currentAnswerStreak === 2) {
+      copy.appendChild(
+        createElement(
+          "p",
+          "streak-callout",
+          "One more correct answer to reach a 3-answer streak!"
+        )
+      );
+    }
+
+    reaction.appendChild(copy);
+
+    feedback?.appendChild(reaction);
 
     optionButtons.forEach(button => {
       if (
@@ -957,6 +1253,16 @@ function checkAnswer(selectedIndex) {
       )
     );
 
+    if (currentAnswerStreak > 0) {
+      feedback?.appendChild(
+        createElement(
+          "p",
+          "streak-reset-note",
+          `Your ${currentAnswerStreak}-answer streak has ended. Your best streak remains ${bestAnswerStreak}.`
+        )
+      );
+    }
+
     optionButtons.forEach(button => {
       const index = Number(button.dataset.optionIndex);
 
@@ -975,6 +1281,10 @@ function checkAnswer(selectedIndex) {
     });
   }
 
+  /*
+   * Explanation
+   */
+
   if (question.explanation) {
     feedback?.appendChild(
       createElement(
@@ -984,6 +1294,10 @@ function checkAnswer(selectedIndex) {
       )
     );
   }
+
+  /*
+   * Session totals
+   */
 
   feedback?.appendChild(
     createElement(
@@ -1000,6 +1314,10 @@ function checkAnswer(selectedIndex) {
       `Session XP earned: ${sessionXP}`
     )
   );
+
+  /*
+   * Reveal next question button.
+   */
 
   const nextButton = $("next-question");
 
@@ -1020,6 +1338,10 @@ function checkAnswer(selectedIndex) {
   }
 }
 
+/* -------------------------------------------------------
+   MISTAKE RECORD KEYS
+------------------------------------------------------- */
+
 function safeKey(question) {
   const source = String(
     question.id || question.question || "question"
@@ -1030,6 +1352,10 @@ function safeKey(question) {
     "question"
   );
 }
+
+/* -------------------------------------------------------
+   SAVE PROGRESS TO FIREBASE
+------------------------------------------------------- */
 
 async function saveProgressToFirebase() {
   const user = auth.currentUser;
@@ -1048,6 +1374,15 @@ async function saveProgressToFirebase() {
       `users/${user.uid}/progress`
     );
 
+    /*
+     * Capture the dates once for this save operation.
+     * This prevents a date change during a transaction retry
+     * from producing inconsistent daily streak calculations.
+     */
+
+    const today = getLocalDateKey();
+    const yesterday = getYesterdayDateKey();
+
     const transactionResult = await runTransaction(
       progressRef,
       currentData => {
@@ -1064,6 +1399,42 @@ async function saveProgressToFirebase() {
         );
 
         const progression = calculateProgression(newXP);
+
+        const previousBestStreak = Math.max(
+          0,
+          Number(data.bestAnswerStreak) || 0
+        );
+
+        const savedBestStreak = Math.max(
+          previousBestStreak,
+          bestAnswerStreak
+        );
+
+        const previousDailyStreak = Math.max(
+          0,
+          Number(data.dailyPracticeStreak) || 0
+        );
+
+        const previousPracticeDate =
+          String(data.lastPracticeDate || "");
+
+        let updatedDailyStreak;
+
+        if (previousPracticeDate === today) {
+          /*
+           * Multiple sessions on the same day
+           * do not increase the daily streak.
+           */
+          updatedDailyStreak = Math.max(
+            1,
+            previousDailyStreak
+          );
+        } else if (previousPracticeDate === yesterday) {
+          updatedDailyStreak =
+            previousDailyStreak + 1;
+        } else {
+          updatedDailyStreak = 1;
+        }
 
         return {
           ...data,
@@ -1092,6 +1463,10 @@ async function saveProgressToFirebase() {
           sessionsCompleted:
             (Number(data.sessionsCompleted) || 0) + 1,
 
+          bestAnswerStreak: savedBestStreak,
+          dailyPracticeStreak: updatedDailyStreak,
+          lastPracticeDate: today,
+
           lastActive: new Date().toISOString()
         };
       },
@@ -1102,7 +1477,26 @@ async function saveProgressToFirebase() {
       throw new Error("Progress could not be committed.");
     }
 
-    const savedProgress = transactionResult.snapshot.val() || {};
+    const savedProgress =
+      transactionResult.snapshot.val() || {};
+
+    /*
+     * Refresh the displayed streaks from the committed data.
+     */
+
+    bestAnswerStreak = Math.max(
+      bestAnswerStreak,
+      Number(savedProgress.bestAnswerStreak) || 0
+    );
+
+    dailyPracticeStreak =
+      Number(savedProgress.dailyPracticeStreak) || 0;
+
+    updateStreakDisplay();
+
+    /*
+     * Save subject and topic performance.
+     */
 
     let performanceSaved = true;
 
@@ -1116,6 +1510,10 @@ async function saveProgressToFirebase() {
         error
       );
     }
+
+    /*
+     * Save incorrect answers for later review.
+     */
 
     let mistakesSaved = true;
 
@@ -1183,6 +1581,10 @@ async function saveProgressToFirebase() {
   }
 }
 
+/* -------------------------------------------------------
+   SESSION RESULTS
+------------------------------------------------------- */
+
 async function finishSession() {
   if (sessionFinished || savingSession) return;
 
@@ -1227,7 +1629,11 @@ async function finishSession() {
   resultsArea.hidden = false;
 
   resultsArea.appendChild(
-    createElement("h2", "", "Practice Session Complete")
+    createElement(
+      "h2",
+      "",
+      "Practice Session Complete"
+    )
   );
 
   if (questionsAnswered === 0) {
@@ -1239,22 +1645,99 @@ async function finishSession() {
       )
     );
   } else {
+    /*
+     * Results highlight
+     */
+
+    const resultHero = createElement(
+      "div",
+      "results-hero"
+    );
+
+    const resultEmoji =
+      accuracy >= 80
+        ? "🏆"
+        : accuracy >= 50
+          ? "🌟"
+          : "📚";
+
+    const resultHeadline =
+      accuracy >= 80
+        ? "Outstanding session!"
+        : accuracy >= 50
+          ? "Good progress. Keep going!"
+          : "Every attempt is a step forward.";
+
+    resultHero.appendChild(
+      createElement(
+        "span",
+        "results-emoji",
+        resultEmoji
+      )
+    );
+
+    resultHero.appendChild(
+      createElement(
+        "p",
+        "results-headline",
+        resultHeadline
+      )
+    );
+
+    resultsArea.appendChild(resultHero);
+
+    /*
+     * Session statistics
+     */
+
     const resultRows = [
       ["Questions answered", questionsAnswered],
       ["Correct answers", correctAnswers],
       ["Incorrect answers", questionsAnswered - correctAnswers],
       ["Accuracy", `${accuracy}%`],
+      ["Best answer streak", bestAnswerStreak],
+      ["Daily practice streak", dailyPracticeStreak],
       ["Session XP earned", sessionXP],
       ["Points earned", sessionPointsEarned],
       ["Points penalties", sessionPointPenalties],
       ["Net session points change", getSessionPointsChange()]
     ];
 
+    const resultStats = createElement(
+      "div",
+      "results-stats"
+    );
+
     for (const [label, value] of resultRows) {
-      resultsArea.appendChild(
-        createElement("p", "", `${label}: ${value}`)
+      const resultItem = createElement(
+        "div",
+        "result-stat"
       );
+
+      resultItem.appendChild(
+        createElement(
+          "span",
+          "result-stat-label",
+          label
+        )
+      );
+
+      resultItem.appendChild(
+        createElement(
+          "strong",
+          "result-stat-value",
+          String(value)
+        )
+      );
+
+      resultStats.appendChild(resultItem);
     }
+
+    resultsArea.appendChild(resultStats);
+
+    /*
+     * Progression information
+     */
 
     if (saveResult.progressSaved && saveResult.progression) {
       const progression = saveResult.progression;
@@ -1312,6 +1795,10 @@ async function finishSession() {
       }
     }
 
+    /*
+     * Save status
+     */
+
     let saveMessage;
     let saveClass;
 
@@ -1337,27 +1824,44 @@ async function finishSession() {
       saveClass = "warning-msg";
     } else {
       saveMessage =
-        "Your progress, mistakes and subject/topic statistics have been saved.";
+        "Your progress, streaks, mistakes and subject/topic statistics have been saved.";
 
       saveClass = "success-msg";
     }
 
     resultsArea.appendChild(
-      createElement("p", saveClass, saveMessage)
+      createElement(
+        "p",
+        saveClass,
+        saveMessage
+      )
     );
   }
 
-  const encouragement = accuracy >= 80 && questionsAnswered > 0
-    ? "Excellent work. Keep building on what you've learned."
-    : accuracy >= 50
-      ? "Good effort. Review the explanations and keep practising."
-      : questionsAnswered > 0
-        ? "Use the explanations to strengthen your understanding before trying again."
-        : "Choose your subject and difficulty to begin practising.";
+  /*
+   * Encouragement
+   */
+
+  const encouragement =
+    accuracy >= 80 && questionsAnswered > 0
+      ? "Excellent work. Keep building on what you've learned."
+      : accuracy >= 50
+        ? "Good effort. Review the explanations and keep practising."
+        : questionsAnswered > 0
+          ? "Use the explanations to strengthen your understanding before trying again."
+          : "Choose your subject and difficulty to begin practising.";
 
   resultsArea.appendChild(
-    createElement("p", "", encouragement)
+    createElement(
+      "p",
+      "",
+      encouragement
+    )
   );
+
+  /*
+   * Restart button
+   */
 
   const restartButton = createElement(
     "button",
@@ -1390,11 +1894,18 @@ async function finishSession() {
   });
 
   showMessage("Practice session completed.");
+
   savingSession = false;
 }
 
+/* -------------------------------------------------------
+   INITIALIZATION
+------------------------------------------------------- */
+
 createQuestionInterface();
+
 updateCatalogueStatus();
+updateStreakDisplay();
 
 showMessage(
   "Choose a subject, topic and star level to begin."
