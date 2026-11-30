@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -5,9 +6,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
 
   <title>Question Engine | Hysteria's Cure</title>
-<link rel="stylesheet" href="css/style.css">
-<link rel="stylesheet" href="css/faction-themes.css">
-<link rel="stylesheet" href="css/question-engine.css">">
+
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/faction-themes.css">
+  <link rel="stylesheet" href="css/question-engine.css">
 
   <style>
     .engine {
@@ -72,10 +74,7 @@
       border-color: #6d4aff;
     }
 
-    #gamer-modes[hidden] {
-      display: none;
-    }
-
+    #gamer-modes[hidden],
     #duel-area[hidden] {
       display: none;
     }
@@ -140,37 +139,40 @@
     <h1>Question Engine</h1>
     <p>Failure is the disease. Learning is the cure.</p>
     <p>Study any subject. Choose your challenge. Keep growing.</p>
-    
-<section class="streak-panel" aria-label="Your learning streaks">
-  <div class="streak-heading">
-    <span>YOUR MOMENTUM</span>
-    <span class="streak-live">● ACTIVE</span>
-  </div>
 
-  <div class="streak-grid">
-    <div class="streak-stat">
-      <span class="streak-icon">🔥</span>
-      <strong id="streak-current">0</strong>
-      <span>Current streak</span>
-    </div>
+    <!-- LEARNING STREAKS -->
+    <section class="streak-panel" aria-label="Your learning streaks">
+      <div class="streak-heading">
+        <span>YOUR MOMENTUM</span>
+        <span class="streak-live">● ACTIVE</span>
+      </div>
 
-    <div class="streak-stat">
-      <span class="streak-icon">🏆</span>
-      <strong id="streak-best">0</strong>
-      <span>Personal best</span>
-    </div>
+      <div class="streak-grid">
+        <div class="streak-stat">
+          <span class="streak-icon">🔥</span>
+          <strong id="streak-current">0</strong>
+          <span>Current streak</span>
+        </div>
 
-    <div class="streak-stat">
-      <span class="streak-icon">📅</span>
-      <strong id="streak-daily">0</strong>
-      <span>Daily streak</span>
-    </div>
-  </div>
+        <div class="streak-stat">
+          <span class="streak-icon">🏆</span>
+          <strong id="streak-best">0</strong>
+          <span>Personal best</span>
+        </div>
 
-  <p class="streak-note">
-    Every correct answer builds momentum. Keep learning consistently.
-  </p>
-</section>
+        <div class="streak-stat">
+          <span class="streak-icon">📅</span>
+          <strong id="streak-daily">0</strong>
+          <span>Daily streak</span>
+        </div>
+      </div>
+
+      <p class="streak-note">
+        Every correct answer builds momentum. Keep learning consistently.
+      </p>
+    </section>
+
+    <!-- SUBJECT SELECTION -->
     <section class="panel">
       <h2>Find your subject</h2>
 
@@ -193,6 +195,7 @@
       </p>
     </section>
 
+    <!-- LEARNING MATERIALS -->
     <section class="panel">
       <h2>Your learning materials</h2>
       <p>Bring your own textbooks, notes, and past questions.</p>
@@ -233,6 +236,7 @@
       </p>
     </section>
 
+    <!-- DIFFICULTY AND PRACTICE SETTINGS -->
     <section class="panel">
       <h2>Choose your difficulty</h2>
       <p>You're in control. Pick any star level.</p>
@@ -279,7 +283,7 @@
       </p>
     </section>
 
-    <!-- Separate game interface; normal practice remains intact. -->
+    <!-- QUICK DUEL INTERFACE -->
     <section class="panel" id="duel-area" hidden aria-live="polite">
       <h2 id="duel-title">Quick Duel</h2>
 
