@@ -1,14 +1,31 @@
+
 /*
  * Hysteria's Cure — Practice Question Engine
- * Local-first question loading, seven-star selection,
- * scoring, explanations, mistake tracking and progress saving.
- * Includes automatic XP progression, subject/topic statistics,
- * answer streaks and enhanced practice feedback.
+ * Algorithm Collapse v0.3 integration.
+ *
+ * Includes:
+ * - Seven-star difficulty selection
+ * - Automatic Algorithm Collapse for EVERY selected question
+ * - Answer rotation and presentation rewriting
+ * - Strict variant validation
+ * - Original question ID preservation
+ * - Scoring, XP and progression
+ * - Answer streaks and daily practice streaks
+ * - Subject/topic performance statistics
+ * - Mistake tracking
+ * - Firebase progress saving
+ * - Gamer Quick Duel compatibility
  */
 
 import { selectPracticeSetAsync } from "./question-selector.js";
 import { validateQuestionCatalogue } from "./question-catalogue.js";
+import {
+  createCollapseVariant,
+  validateCollapseVariant
+} from "./algorithm-collapse.js";
+
 import { auth, database } from "./firebase-client.js";
+
 import {
   ref,
   get,
@@ -40,12 +57,6 @@ const rewardPoints = {
   6: 20,
   7: 20
 };
-
-/*
- * LEVEL AND STAGE PROGRESSION
- *
- * Hell is a stage within Genius, not a separate level.
- */
 
 const progressionThresholds = {
   basic: 0,
@@ -198,13 +209,6 @@ let dailyPracticeStreak = 0;
 
 let incorrectQuestions = [];
 
-/*
- * Session-only performance collection.
- *
- * These Maps collect answered questions by subject and topic.
- * Firebase receives the aggregated totals when the session ends.
- */
-
 let sessionSubjectStats = new Map();
 let sessionTopicStats = new Map();
 
@@ -216,8 +220,150 @@ let savingSession = false;
 let questionArea = null;
 let resultsArea = null;
 
+/*
+ * Tracks variant sequences during this page session.
+ * Original question records are never modified.
+ */
+const collapseSequences = new Map();
+
 function getSessionPointsChange() {
   return sessionPointsEarned - sessionPointPenalties;
+}
+
+/* -------------------------------------------------------
+   ALGORITHM COLLAPSE INTEGRATION
+------------------------------------------------------- */
+
+/*
+ * Every selected question must become a validated variant.
+ *
+ * v0.3 requires exactly four options.
+ * If any selected question cannot be transformed,
+ * the entire set is rejected.
+ *
+ * The original question ID is retained for:
+ * - Mistake tracking
+ * - Subject/topic statistics
+ * - Firebase records
+ *
+ * Variant IDs are stored separately.
+ */
+
+function collapsePracticeSet(questions) {
+  if (!Array.isArray(questions) || !questions.length) {
+    throw new Error(
+      "Algorithm Collapse received an empty question set."
+    );
+  }
+
+  const pendingSequences = new Map();
+  const collapsedQuestions = [];
+
+  for (let index = 0; index < questions.length; index++) {
+    const original = questions[index];
+
+    const originalId = String(original?.id ?? "").trim();
+
+    if (!originalId) {
+      throw new Error(
+        `Question ${index + 1} has no original question ID.`
+      );
+    }
+
+    if (
+      !Array.isArray(original.options) ||
+      original.options.length !== 4
+    ) {
+      throw new Error(
+        `Algorithm Collapse could not transform question ${index + 1} (${originalId}). ` +
+        "The current version requires exactly four answer options. " +
+        "No original question was substituted."
+      );
+    }
+
+    const previousSequence =
+      pendingSequences.get(originalId) ??
+      collapseSequences.get(originalId) ??
+      0;
+
+    const sequence = previousSequence + 1;
+
+    try {
+      const variant = createCollapseVariant(
+        originalId,
+        original,
+        sequence
+      );
+
+      const validation = validateCollapseVariant(
+        variant,
+        original
+      );
+
+      if (!validation.valid) {
+        throw new Error(
+          validation.errors.join(" ")
+        );
+      }
+
+      /*
+       * Retain the original ID.
+       * Store the generated variant ID separately.
+       */
+
+      const collapsedQuestion = {
+        ...original,
+
+        id: originalId,
+        originalQuestionId: originalId,
+
+        question: variant.question,
+        options: [...variant.options],
+        answerIndex: variant.answerIndex,
+        explanation: variant.explanation,
+
+        algorithmCollapse: {
+          enabled: true,
+          variantId: variant.id,
+          sequence: variant.sequence,
+          transformation: [...variant.transformation],
+          sourceOptionOrder: [...variant.sourceOptionOrder],
+          validation: {
+            valid: validation.valid,
+            answerContentPreserved:
+              validation.checks.answerContentPreserved,
+            optionsConsistent:
+              validation.checks.optionsConsistent
+          }
+        }
+      };
+
+      collapsedQuestions.push(collapsedQuestion);
+      pendingSequences.set(originalId, sequence);
+
+    } catch (error) {
+      throw new Error(
+        `Algorithm Collapse failed on question ${index + 1} (${originalId}): ${error.message}`
+      );
+    }
+  }
+
+  /*
+   * Commit sequence counters only after every question
+   * has successfully passed validation.
+   */
+
+  for (const [id, sequence] of pendingSequences.entries()) {
+    collapseSequences.set(id, sequence);
+  }
+
+  if (collapsedQuestions.length !== questions.length) {
+    throw new Error(
+      "Algorithm Collapse did not transform every selected question."
+    );
+  }
+
+  return collapsedQuestions;
 }
 
 /* -------------------------------------------------------
@@ -229,17 +375,9 @@ function updateStreakDisplay() {
   const best = $("streak-best");
   const daily = $("streak-daily");
 
-  if (current) {
-    current.textContent = String(currentAnswerStreak);
-  }
-
-  if (best) {
-    best.textContent = String(bestAnswerStreak);
-  }
-
-  if (daily) {
-    daily.textContent = String(dailyPracticeStreak);
-  }
+  if (current) current.textContent = String(currentAnswerStreak);
+  if (best) best.textContent = String(bestAnswerStreak);
+  if (daily) daily.textContent = String(dailyPracticeStreak);
 }
 
 function getLocalDateKey(date = new Date()) {
@@ -300,13 +438,8 @@ async function loadStreakProfile() {
 function createElement(tag, className = "", text = "") {
   const element = document.createElement(tag);
 
-  if (className) {
-    element.className = className;
-  }
-
-  if (text !== "") {
-    element.textContent = text;
-  }
+  if (className) element.className = className;
+  if (text !== "") element.textContent = text;
 
   return element;
 }
@@ -322,7 +455,7 @@ function setButtonBusy(busy) {
 
   findButton.disabled = busy;
   findButton.textContent = busy
-    ? "Loading questions..."
+    ? "Preparing questions..."
     : "Find Questions";
 }
 
@@ -533,6 +666,7 @@ async function loadUserFaction() {
     currentFaction = validFactions.includes(faction)
       ? faction
       : "independent";
+
   } catch (error) {
     console.warn(
       "Using Independent experience because faction lookup failed:",
@@ -596,14 +730,14 @@ async function loadQuestions() {
       "Finding questions in the local catalogue and shared question bank..."
     );
 
-    const questions = await withTimeout(
+    const selectedQuestions = await withTimeout(
       selectPracticeSetAsync(filters),
       9000,
       "Question loading took too long. Please try again."
     );
 
-    currentQuestions = Array.isArray(questions)
-      ? questions.filter(isUsableQuestion)
+    const usableQuestions = Array.isArray(selectedQuestions)
+      ? selectedQuestions.filter(isUsableQuestion)
       : [];
 
     await Promise.race([
@@ -619,12 +753,35 @@ async function loadQuestions() {
       })
     );
 
-    if (!currentQuestions.length) {
+    if (!usableQuestions.length) {
       showMessage(
         "No usable questions matched your subject, topic and star level. Try another search or difficulty."
       );
 
       return;
+    }
+
+    /*
+     * ALGORITHM COLLAPSE:
+     * Transform every selected question before it can
+     * enter either normal practice or Quick Duel.
+     */
+
+    showMessage(
+      `Applying Algorithm Collapse to all ${usableQuestions.length} selected questions...`
+    );
+
+    currentQuestions = collapsePracticeSet(usableQuestions);
+
+    if (
+      currentQuestions.length !== usableQuestions.length ||
+      currentQuestions.some(question =>
+        question.algorithmCollapse?.enabled !== true
+      )
+    ) {
+      throw new Error(
+        "Algorithm Collapse coverage check failed. The practice session has been stopped."
+      );
     }
 
     const gameMode = $("game-mode")?.value || "practice";
@@ -651,7 +808,10 @@ async function loadQuestions() {
         })
       );
 
-      showMessage("Quick Duel started!");
+      showMessage(
+        `Quick Duel started! All ${currentQuestions.length} questions have been collapsed.`
+      );
+
       return;
     }
 
@@ -669,7 +829,7 @@ async function loadQuestions() {
       factionExperience.independent;
 
     showMessage(
-      `${experience.name}: ${currentQuestions.length} question(s) found at ${selectedDifficulty}★ — ${difficultyDescriptions[selectedDifficulty]}.`
+      `${experience.name}: ${currentQuestions.length} questions found at ${selectedDifficulty}★. Algorithm Collapse applied to every question.`
     );
 
     renderCurrentQuestion();
@@ -678,13 +838,22 @@ async function loadQuestions() {
       behavior: "smooth",
       block: "start"
     });
+
   } catch (error) {
     console.error("Question engine error:", error);
+
+    currentQuestions = [];
+
+    if (questionArea) {
+      questionArea.replaceChildren();
+      questionArea.hidden = true;
+    }
 
     showMessage(
       error.message ||
       "Something went wrong while loading questions."
     );
+
   } finally {
     loadingQuestions = false;
     setButtonBusy(false);
@@ -724,7 +893,9 @@ function isUsableQuestion(question) {
     Number.isInteger(difficulty) &&
     difficulty >= 1 &&
     difficulty <= 7 &&
-    question.options.every(option => typeof option === "string")
+    question.options.every(option =>
+      typeof option === "string"
+    )
   );
 }
 
@@ -749,10 +920,6 @@ function renderCurrentQuestion() {
   questionArea.replaceChildren();
   questionArea.classList.add("question-card-live");
 
-  /*
-   * Progress indicator
-   */
-
   const progressWrap = createElement(
     "div",
     "question-progress-wrap"
@@ -776,11 +943,7 @@ function renderCurrentQuestion() {
   );
 
   progressMeta.appendChild(
-    createElement(
-      "span",
-      "",
-      `${completion}%`
-    )
+    createElement("span", "", `${completion}%`)
   );
 
   const progressTrack = createElement(
@@ -799,10 +962,6 @@ function renderCurrentQuestion() {
   progressWrap.append(progressMeta, progressTrack);
 
   questionArea.appendChild(progressWrap);
-
-  /*
-   * Question metadata
-   */
 
   const header = createElement("div", "question-header");
 
@@ -830,6 +989,14 @@ function renderCurrentQuestion() {
     )
   );
 
+  header.appendChild(
+    createElement(
+      "p",
+      "hint",
+      `Algorithm Collapse · Variant ${question.algorithmCollapse.sequence}`
+    )
+  );
+
   questionArea.appendChild(header);
 
   questionArea.appendChild(
@@ -847,10 +1014,6 @@ function renderCurrentQuestion() {
       question.question
     )
   );
-
-  /*
-   * Answer options
-   */
 
   const optionsContainer = createElement(
     "div",
@@ -878,10 +1041,6 @@ function renderCurrentQuestion() {
 
   questionArea.appendChild(optionsContainer);
 
-  /*
-   * Answer feedback
-   */
-
   const feedback = createElement(
     "div",
     "answer-feedback"
@@ -891,10 +1050,6 @@ function renderCurrentQuestion() {
   feedback.setAttribute("aria-live", "polite");
 
   questionArea.appendChild(feedback);
-
-  /*
-   * Next question button
-   */
 
   const nextButton = createElement(
     "button",
@@ -920,10 +1075,6 @@ function renderCurrentQuestion() {
 
   questionArea.appendChild(nextButton);
 
-  /*
-   * Finish button
-   */
-
   const finishButton = createElement(
     "button",
     "finish-practice",
@@ -931,7 +1082,6 @@ function renderCurrentQuestion() {
   );
 
   finishButton.type = "button";
-
   finishButton.addEventListener("click", finishSession);
 
   questionArea.appendChild(finishButton);
@@ -994,11 +1144,6 @@ function recordSessionPerformance(question, isCorrect) {
     topicStats.totalIncorrect++;
   }
 }
-
-/*
- * Firebase Realtime Database keys cannot contain certain characters.
- * URI encoding keeps subject/topic names safe for use as keys.
- */
 
 function safeStatKey(value) {
   return (
@@ -1120,10 +1265,6 @@ function checkAnswer(selectedIndex) {
 
   questionsAnswered++;
 
-  /*
-   * Update consecutive correct-answer streak.
-   */
-
   if (isCorrect) {
     currentAnswerStreak++;
 
@@ -1136,7 +1277,6 @@ function checkAnswer(selectedIndex) {
   }
 
   updateStreakDisplay();
-
   recordSessionPerformance(question, isCorrect);
 
   const experience =
@@ -1189,11 +1329,7 @@ function checkAnswer(selectedIndex) {
     );
 
     copy.appendChild(
-      createElement(
-        "strong",
-        "",
-        celebration[1]
-      )
+      createElement("strong", "", celebration[1])
     );
 
     copy.appendChild(
@@ -1223,7 +1359,6 @@ function checkAnswer(selectedIndex) {
     }
 
     reaction.appendChild(copy);
-
     feedback?.appendChild(reaction);
 
     optionButtons.forEach(button => {
@@ -1234,6 +1369,7 @@ function checkAnswer(selectedIndex) {
         button.classList.add("correct-answer");
       }
     });
+
   } else {
     sessionPointPenalties += 2;
 
@@ -1281,10 +1417,6 @@ function checkAnswer(selectedIndex) {
     });
   }
 
-  /*
-   * Explanation
-   */
-
   if (question.explanation) {
     feedback?.appendChild(
       createElement(
@@ -1294,10 +1426,6 @@ function checkAnswer(selectedIndex) {
       )
     );
   }
-
-  /*
-   * Session totals
-   */
 
   feedback?.appendChild(
     createElement(
@@ -1314,10 +1442,6 @@ function checkAnswer(selectedIndex) {
       `Session XP earned: ${sessionXP}`
     )
   );
-
-  /*
-   * Reveal next question button.
-   */
 
   const nextButton = $("next-question");
 
@@ -1344,7 +1468,10 @@ function checkAnswer(selectedIndex) {
 
 function safeKey(question) {
   const source = String(
-    question.id || question.question || "question"
+    question.originalQuestionId ||
+    question.id ||
+    question.question ||
+    "question"
   );
 
   return (
@@ -1373,12 +1500,6 @@ async function saveProgressToFirebase() {
       database,
       `users/${user.uid}/progress`
     );
-
-    /*
-     * Capture the dates once for this save operation.
-     * This prevents a date change during a transaction retry
-     * from producing inconsistent daily streak calculations.
-     */
 
     const today = getLocalDateKey();
     const yesterday = getYesterdayDateKey();
@@ -1421,10 +1542,6 @@ async function saveProgressToFirebase() {
         let updatedDailyStreak;
 
         if (previousPracticeDate === today) {
-          /*
-           * Multiple sessions on the same day
-           * do not increase the daily streak.
-           */
           updatedDailyStreak = Math.max(
             1,
             previousDailyStreak
@@ -1480,10 +1597,6 @@ async function saveProgressToFirebase() {
     const savedProgress =
       transactionResult.snapshot.val() || {};
 
-    /*
-     * Refresh the displayed streaks from the committed data.
-     */
-
     bestAnswerStreak = Math.max(
       bestAnswerStreak,
       Number(savedProgress.bestAnswerStreak) || 0
@@ -1493,10 +1606,6 @@ async function saveProgressToFirebase() {
       Number(savedProgress.dailyPracticeStreak) || 0;
 
     updateStreakDisplay();
-
-    /*
-     * Save subject and topic performance.
-     */
 
     let performanceSaved = true;
 
@@ -1511,10 +1620,6 @@ async function saveProgressToFirebase() {
       );
     }
 
-    /*
-     * Save incorrect answers for later review.
-     */
-
     let mistakesSaved = true;
 
     for (const question of incorrectQuestions) {
@@ -1525,27 +1630,43 @@ async function saveProgressToFirebase() {
             `users/${user.uid}/mistakes/${safeKey(question)}`
           ),
           {
-            questionId: String(question.id || "unknown"),
+            questionId: String(
+              question.originalQuestionId ||
+              question.id ||
+              "unknown"
+            ),
+
             questionText: String(question.question || ""),
+
             subject: String(question.subject || ""),
             topic: String(question.topic || ""),
+
             options: Array.isArray(question.options)
               ? question.options
               : [],
+
             selectedAnswerIndex: Number(
               question.selectedAnswerIndex
             ),
+
             correctAnswerIndex: Number(
               question.answerIndex
             ),
+
             correctAnswer: String(
               question.options?.[question.answerIndex] || ""
             ),
+
             explanation: String(question.explanation || ""),
             difficulty: Number(question.difficulty) || 1,
+
+            algorithmCollapseVariantId:
+              question.algorithmCollapse?.variantId || null,
+
             failedAt: new Date().toISOString()
           }
         );
+
       } catch (error) {
         mistakesSaved = false;
 
@@ -1560,6 +1681,7 @@ async function saveProgressToFirebase() {
       progressSaved: true,
       mistakesSaved,
       performanceSaved,
+
       progression: {
         level: savedProgress.level,
         stage: savedProgress.stage,
@@ -1569,6 +1691,7 @@ async function saveProgressToFirebase() {
         levelProgress: savedProgress.levelProgress
       }
     };
+
   } catch (error) {
     console.error("Failed to save progress:", error);
 
@@ -1644,11 +1767,8 @@ async function finishSession() {
         "You haven't answered any questions in this session."
       )
     );
-  } else {
-    /*
-     * Results highlight
-     */
 
+  } else {
     const resultHero = createElement(
       "div",
       "results-hero"
@@ -1686,12 +1806,9 @@ async function finishSession() {
 
     resultsArea.appendChild(resultHero);
 
-    /*
-     * Session statistics
-     */
-
     const resultRows = [
       ["Questions answered", questionsAnswered],
+      ["Algorithm Collapse variants", currentQuestions.length],
       ["Correct answers", correctAnswers],
       ["Incorrect answers", questionsAnswered - correctAnswers],
       ["Accuracy", `${accuracy}%`],
@@ -1735,10 +1852,6 @@ async function finishSession() {
 
     resultsArea.appendChild(resultStats);
 
-    /*
-     * Progression information
-     */
-
     if (saveResult.progressSaved && saveResult.progression) {
       const progression = saveResult.progression;
 
@@ -1758,6 +1871,7 @@ async function finishSession() {
             "HELL STAGE — You have entered the stage between Genius and Hell-Mastery."
           )
         );
+
       } else if (progression.level === "Hell-Mastery") {
         resultsArea.appendChild(
           createElement(
@@ -1784,6 +1898,7 @@ async function finishSession() {
             `Progress to next milestone: ${progression.levelProgress}%`
           )
         );
+
       } else {
         resultsArea.appendChild(
           createElement(
@@ -1795,10 +1910,6 @@ async function finishSession() {
       }
     }
 
-    /*
-     * Save status
-     */
-
     let saveMessage;
     let saveClass;
 
@@ -1807,21 +1918,25 @@ async function finishSession() {
         "Guest session: your results are displayed, but were not saved to an account.";
 
       saveClass = "warning-msg";
+
     } else if (!saveResult.progressSaved) {
       saveMessage =
         "Your results are displayed, but progress could not be confirmed as saved. Check your connection and Firebase permissions.";
 
       saveClass = "warning-msg";
+
     } else if (!saveResult.mistakesSaved) {
       saveMessage =
         "Your progress was saved, but one or more mistake records could not be saved.";
 
       saveClass = "warning-msg";
+
     } else if (!saveResult.performanceSaved) {
       saveMessage =
         "Your progress and mistakes were saved, but subject/topic statistics could not be fully saved.";
 
       saveClass = "warning-msg";
+
     } else {
       saveMessage =
         "Your progress, streaks, mistakes and subject/topic statistics have been saved.";
@@ -1837,10 +1952,6 @@ async function finishSession() {
       )
     );
   }
-
-  /*
-   * Encouragement
-   */
 
   const encouragement =
     accuracy >= 80 && questionsAnswered > 0
@@ -1858,10 +1969,6 @@ async function finishSession() {
       encouragement
     )
   );
-
-  /*
-   * Restart button
-   */
 
   const restartButton = createElement(
     "button",
@@ -1894,7 +2001,6 @@ async function finishSession() {
   });
 
   showMessage("Practice session completed.");
-
   savingSession = false;
 }
 
