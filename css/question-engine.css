@@ -888,3 +888,310 @@
         transform: translateY(0);
     }
 }
+
+
+/*
+=========================================================
+ HYSTERIA'S CURE — QUESTION ENGINE
+ JavaScript compatibility and visual refinements
+=========================================================
+*/
+
+/* Question container */
+
+#question-area.question-card-live {
+    padding: clamp(18px, 4vw, 30px);
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-large);
+    box-shadow: var(--shadow-medium);
+    animation: engine-enter 300ms ease both;
+}
+
+/* Progress indicator — actual JavaScript class names */
+
+.question-progress-wrap {
+    margin-bottom: 24px;
+}
+
+.question-progress-meta {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 9px;
+    color: var(--text-muted);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.question-progress-track {
+    width: 100%;
+    height: 8px;
+    overflow: hidden;
+    background: var(--bg-elevated);
+    border-radius: var(--radius-full);
+}
+
+.question-progress-fill {
+    height: 100%;
+    background: var(--accent);
+    border-radius: inherit;
+    transition: width 350ms ease;
+}
+
+/* Question metadata */
+
+.question-header {
+    padding: 13px 0;
+    margin-bottom: 20px;
+    background: transparent;
+    border-bottom: 1px solid var(--border);
+}
+
+.question-header p {
+    margin: 3px 0;
+}
+
+.question-eyebrow {
+    margin-bottom: 10px;
+    color: var(--accent-bright);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 1.5px;
+}
+
+.question-text {
+    margin-bottom: 24px;
+}
+
+/* Actual answer options container */
+
+.question-options {
+    display: grid;
+    gap: 12px;
+    margin-top: 18px;
+}
+
+.question-options .answer-option {
+    width: 100%;
+    min-height: 52px;
+    justify-content: flex-start;
+    padding: 15px 17px;
+    margin: 0;
+    text-align: left;
+    white-space: normal;
+    line-height: 1.6;
+}
+
+.question-options .answer-option.correct-answer {
+    color: var(--success);
+    background: rgba(86, 201, 154, 0.12);
+    border-color: var(--success);
+}
+
+.question-options .answer-option.incorrect-answer {
+    color: var(--danger);
+    background: rgba(240, 120, 134, 0.12);
+    border-color: var(--danger);
+}
+
+/* Feedback */
+
+#answer-feedback {
+    margin-top: 20px;
+}
+
+.answer-feedback:empty {
+    display: none;
+}
+
+.answer-celebration {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 17px;
+    background: var(--accent-soft);
+    border: 1px solid rgba(185, 154, 255, 0.3);
+    border-radius: var(--radius-medium);
+    animation: celebration-pop 350ms ease both;
+}
+
+.celebration-emoji {
+    flex: 0 0 auto;
+    font-size: 30px;
+}
+
+.celebration-copy {
+    min-width: 0;
+    color: var(--text-primary);
+    line-height: 1.65;
+}
+
+.celebration-copy strong {
+    display: block;
+    margin-bottom: 5px;
+    color: var(--accent-bright);
+    font-size: 15px;
+}
+
+.celebration-copy p {
+    margin: 5px 0 0;
+    color: var(--text-secondary);
+    font-size: 13px;
+}
+
+.streak-callout {
+    padding: 10px 12px;
+    color: var(--accent-bright) !important;
+    background: rgba(185, 154, 255, 0.1);
+    border-radius: var(--radius-small);
+    font-weight: 750;
+}
+
+.question-explanation {
+    padding: 15px 16px;
+    color: var(--text-secondary);
+    background: var(--bg-secondary);
+    border-left: 3px solid var(--accent);
+    border-radius: 0 var(--radius-medium) var(--radius-medium) 0;
+    font-size: 13px;
+    line-height: 1.8;
+}
+
+/* Feedback messages */
+
+.warning-msg {
+    padding: 12px 14px;
+    color: var(--warning);
+    background: rgba(232, 183, 93, 0.09);
+    border-left: 3px solid var(--warning);
+    border-radius: 0 var(--radius-small) var(--radius-small) 0;
+    font-size: 13px;
+    line-height: 1.7;
+}
+
+.success-msg {
+    padding: 12px 14px;
+    color: var(--success);
+    background: rgba(86, 201, 154, 0.09);
+    border-left: 3px solid var(--success);
+    border-radius: 0 var(--radius-small) var(--radius-small) 0;
+    font-size: 13px;
+    line-height: 1.7;
+}
+
+/* Actual question engine buttons */
+
+#question-area #next-question,
+#question-area .finish-practice,
+#question-results button {
+    width: auto;
+    min-height: 44px;
+    padding: 12px 19px;
+    margin: 18px 10px 0 0;
+    color: #171321;
+    background: var(--accent);
+    border: 1px solid var(--accent);
+    border-radius: var(--radius-small);
+    font-size: 13px;
+    font-weight: 750;
+    transition: all var(--transition-fast);
+}
+
+#question-area #next-question:hover,
+#question-area .finish-practice:hover,
+#question-results button:hover {
+    background: var(--accent-bright);
+    transform: translateY(-1px);
+}
+
+#question-area #next-question[hidden],
+#question-area .finish-practice[hidden] {
+    display: none !important;
+}
+
+/* Results screen */
+
+#question-results {
+    padding: clamp(18px, 4vw, 28px);
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-large);
+    box-shadow: var(--shadow-medium);
+}
+
+#question-results > h2 {
+    margin-bottom: 18px;
+    color: var(--text-primary);
+}
+
+.results-hero {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding: 25px 15px;
+}
+
+.results-emoji {
+    font-size: 42px;
+}
+
+.results-headline {
+    text-align: center;
+}
+
+.result-stat-label {
+    display: block;
+    margin-bottom: 7px;
+    color: var(--text-muted);
+    font-size: 12px;
+}
+
+.result-stat-value {
+    display: block;
+    color: var(--accent-bright);
+    font-size: 23px;
+    font-weight: 800;
+    overflow-wrap: anywhere;
+}
+
+#question-results > .warning-msg,
+#question-results > .success-msg {
+    margin-top: 15px;
+}
+
+#question-results > p {
+    line-height: 1.7;
+}
+
+/* Mobile refinements */
+
+@media (max-width: 600px) {
+    #question-area.question-card-live {
+        padding: 16px;
+    }
+
+    .question-options .answer-option {
+        min-height: 48px;
+        padding: 13px;
+    }
+
+    .answer-celebration {
+        gap: 10px;
+        padding: 13px;
+    }
+
+    .celebration-emoji {
+        font-size: 25px;
+    }
+
+    #question-area #next-question,
+    #question-area .finish-practice,
+    #question-results button {
+        width: 100%;
+        margin: 12px 0 0;
+    }
+}
+
+
