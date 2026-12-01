@@ -1,3 +1,4 @@
+
 /*
  * Hysteria's Cure — Gamer Modes
  * Quick Duel: student versus simulated bot.
@@ -43,8 +44,11 @@ const POINTS = {
   7: 20
 };
 
+const ROUND_DURATION = 5000;
+
 let duelQuestions = [];
 let duelIndex = 0;
+
 let playerScore = 0;
 let botScore = 0;
 
@@ -54,23 +58,34 @@ let transitionTimer = null;
 
 let playerAnswered = false;
 let botAnswered = false;
+
 let playerRoundCorrect = false;
 let botRoundCorrect = false;
 
 let duelRunning = false;
 let roundEnded = false;
 let roundDeadline = 0;
+
 let currentFaction = "independent";
 let factionCheckVersion = 0;
 
-function clearDuelTimers() {
-  clearInterval(roundTimer);
-  clearTimeout(botTimer);
-  clearTimeout(transitionTimer);
+let normalInterfaceState = null;
 
-  roundTimer = null;
-  botTimer = null;
-  transitionTimer = null;
+function clearDuelTimers() {
+  if (roundTimer !== null) {
+    clearInterval(roundTimer);
+    roundTimer = null;
+  }
+
+  if (botTimer !== null) {
+    clearTimeout(botTimer);
+    botTimer = null;
+  }
+
+  if (transitionTimer !== null) {
+    clearTimeout(transitionTimer);
+    transitionTimer = null;
+  }
 }
 
 function updateModeDescription() {
@@ -81,15 +96,21 @@ function updateModeDescription() {
 }
 
 function setFaction(faction) {
-  const validFactions = ["readers", "gamers", "movie-lovers", "independent"];
+  const validFactions = [
+    "readers",
+    "gamers",
+    "movie-lovers",
+    "independent"
+  ];
 
-  currentFaction = validFactions.includes(faction) ? faction : "independent";
+  currentFaction = validFactions.includes(faction)
+    ? faction
+    : "independent";
 
   if (modePanel) {
     modePanel.hidden = currentFaction !== "gamers";
   }
 
-  // If a non-Gamer account is detected, don't leave a Gamer challenge running.
   if (currentFaction !== "gamers" && duelRunning) {
     exitDuel();
   }
@@ -104,18 +125,19 @@ async function detectFaction(user) {
   }
 
   try {
-    const snapshot = await get(ref(database, `users/${user.uid}/faction`));
+    const snapshot = await get(
+      ref(database, `users/${user.uid}/faction`)
+    );
 
-    // Ignore an old request if the account changed while it was loading.
     if (version !== factionCheckVersion) return;
 
     setFaction(snapshot.val());
+
   } catch (error) {
     console.error("Gamer mode: faction lookup failed.", error);
 
     if (version !== factionCheckVersion) return;
 
-    // Keep a faction already received from the question engine.
     if (currentFaction !== "gamers") {
       setFaction("independent");
     }
@@ -125,29 +147,38 @@ async function detectFaction(user) {
 modeSelect?.addEventListener("change", () => {
   updateModeDescription();
 
-  if (modeSelect.value !== "practice" && currentFaction !== "gamers") {
+  if (
+    modeSelect.value !== "practice" &&
+    currentFaction !== "gamers"
+  ) {
     modeSelect.value = "practice";
     updateModeDescription();
 
     const message = $("engine-message");
+
     if (message) {
-      message.textContent = "Gamer modes are available only to Gamer accounts.";
+      message.textContent =
+        "Gamer modes are available only to Gamer accounts.";
     }
+
+    return;
   }
 
   if (modeSelect.value === "practice") {
-    hideDuel();
+    if (duelRunning) {
+      exitDuel();
+    } else {
+      hideDuel();
+    }
   }
 });
 
 updateModeDescription();
 
-// Listen for Firebase authentication, then check the account's faction.
 onAuthStateChanged(auth, user => {
   detectFaction(user);
 });
 
-// Receive faction updates from the question engine.
 window.addEventListener("hc:faction-loaded", event => {
   const faction = event.detail?.faction;
 
@@ -156,13 +187,47 @@ window.addEventListener("hc:faction-loaded", event => {
   }
 });
 
-// Hide the regular question interface when a duel starts.
+/* --------------------------------
+   NORMAL QUESTION INTERFACE
+--------------------------------- */
+
 function hideNormalQuestionInterface() {
   const normalQuestionArea = $("question-area");
   const normalResults = $("question-results");
 
-  if (normalQuestionArea) normalQuestionArea.hidden = true;
-  if (normalResults) normalResults.hidden = true;
+  if (!normalInterfaceState) {
+    normalInterfaceState = {
+      questionHidden: normalQuestionArea?.hidden ?? false,
+      resultsHidden: normalResults?.hidden ?? false
+    };
+  }
+
+  if (normalQuestionArea) {
+    normalQuestionArea.hidden = true;
+  }
+
+  if (normalResults) {
+    normalResults.hidden = true;
+  }
+}
+
+function restoreNormalQuestionInterface() {
+  const normalQuestionArea = $("question-area");
+  const normalResults = $("question-results");
+
+  if (!normalInterfaceState) return;
+
+  if (normalQuestionArea) {
+    normalQuestionArea.hidden =
+      normalInterfaceState.questionHidden;
+  }
+
+  if (normalResults) {
+    normalResults.hidden =
+      normalInterfaceState.resultsHidden;
+  }
+
+  normalInterfaceState = null;
 }
 
 function showDuel() {
@@ -170,6 +235,7 @@ function showDuel() {
 
   if (duelArea) {
     duelArea.hidden = false;
+
     duelArea.scrollIntoView({
       behavior: "smooth",
       block: "start"
@@ -178,8 +244,16 @@ function showDuel() {
 }
 
 function hideDuel() {
-  if (duelArea) duelArea.hidden = true;
+  if (duelArea) {
+    duelArea.hidden = true;
+  }
+
+  restoreNormalQuestionInterface();
 }
+
+/* --------------------------------
+   QUICK DUEL INITIALIZATION
+--------------------------------- */
 
 function startQuickDuel(questions) {
   if (currentFaction !== "gamers") {
@@ -192,22 +266,60 @@ function startQuickDuel(questions) {
     return;
   }
 
+  const validQuestions = questions.filter(question =>
+    question &&
+    typeof question.question === "string" &&
+    Array.isArray(question.options) &&
+    question.options.length >= 2 &&
+    Number.isInteger(question.answerIndex) &&
+    question.answerIndex >= 0 &&
+    question.answerIndex < question.options.length
+  );
+
+  if (validQuestions.length === 0) {
+    alert("The selected questions are not valid for this duel.");
+    return;
+  }
+
   clearDuelTimers();
 
-  duelQuestions = questions;
+  duelQuestions = validQuestions;
+
   duelIndex = 0;
+
   playerScore = 0;
   botScore = 0;
-  duelRunning = true;
 
-  if (duelTitle) duelTitle.textContent = "Quick Duel";
-  if (duelPlayerScore) duelPlayerScore.textContent = "0";
-  if (duelBotScore) duelBotScore.textContent = "0";
-  if (duelNext) duelNext.hidden = true;
+  duelRunning = true;
+  roundEnded = false;
+
+  if (duelTitle) {
+    duelTitle.textContent = "Quick Duel";
+  }
+
+  if (duelPlayerScore) {
+    duelPlayerScore.textContent = "0";
+  }
+
+  if (duelBotScore) {
+    duelBotScore.textContent = "0";
+  }
+
+  if (duelExit) {
+    duelExit.textContent = "Exit Challenge";
+  }
+
+  if (duelNext) {
+    duelNext.hidden = true;
+  }
 
   showDuel();
   startRound();
 }
+
+/* --------------------------------
+   ROUND MANAGEMENT
+--------------------------------- */
 
 function startRound() {
   clearDuelTimers();
@@ -223,8 +335,10 @@ function startRound() {
 
   playerAnswered = false;
   botAnswered = false;
+
   playerRoundCorrect = false;
   botRoundCorrect = false;
+
   roundEnded = false;
 
   if (duelProgress) {
@@ -232,11 +346,25 @@ function startRound() {
       `Question ${duelIndex + 1} of ${duelQuestions.length}`;
   }
 
-  if (duelPlayerScore) duelPlayerScore.textContent = String(playerScore);
-  if (duelBotScore) duelBotScore.textContent = String(botScore);
-  if (duelQuestion) duelQuestion.textContent = question.question;
-  if (duelFeedback) duelFeedback.textContent = "";
-  if (duelNext) duelNext.hidden = true;
+  if (duelPlayerScore) {
+    duelPlayerScore.textContent = String(playerScore);
+  }
+
+  if (duelBotScore) {
+    duelBotScore.textContent = String(botScore);
+  }
+
+  if (duelQuestion) {
+    duelQuestion.textContent = question.question;
+  }
+
+  if (duelFeedback) {
+    duelFeedback.textContent = "";
+  }
+
+  if (duelNext) {
+    duelNext.hidden = true;
+  }
 
   if (duelOptions) {
     duelOptions.replaceChildren();
@@ -246,15 +374,20 @@ function startRound() {
 
       button.type = "button";
       button.className = "duel-option";
-      button.textContent = `${String.fromCharCode(65 + index)}. ${option}`;
 
-      button.addEventListener("click", () => submitPlayerAnswer(index));
+      button.textContent =
+        `${String.fromCharCode(65 + index)}. ${option}`;
+
+      button.addEventListener("click", () => {
+        submitPlayerAnswer(index);
+      });
 
       duelOptions.appendChild(button);
     });
   }
 
-  roundDeadline = Date.now() + 5000;
+  roundDeadline = Date.now() + ROUND_DURATION;
+
   updateTimer();
 
   roundTimer = setInterval(() => {
@@ -275,7 +408,11 @@ function startRound() {
 function updateTimer() {
   if (!duelTimer || roundEnded) return;
 
-  const remaining = Math.max(0, (roundDeadline - Date.now()) / 1000);
+  const remaining = Math.max(
+    0,
+    (roundDeadline - Date.now()) / 1000
+  );
+
   duelTimer.textContent = remaining.toFixed(1);
 }
 
@@ -283,8 +420,14 @@ function getPoints(question) {
   return POINTS[Number(question.difficulty)] || 2;
 }
 
+/* --------------------------------
+   PLAYER ANSWER
+--------------------------------- */
+
 function submitPlayerAnswer(selectedIndex) {
-  if (!duelRunning || roundEnded || playerAnswered) return;
+  if (!duelRunning || roundEnded || playerAnswered) {
+    return;
+  }
 
   if (Date.now() >= roundDeadline) {
     handleTimeout();
@@ -294,7 +437,9 @@ function submitPlayerAnswer(selectedIndex) {
   playerAnswered = true;
 
   const question = duelQuestions[duelIndex];
-  playerRoundCorrect = selectedIndex === question.answerIndex;
+
+  playerRoundCorrect =
+    selectedIndex === question.answerIndex;
 
   if (playerRoundCorrect) {
     playerScore += getPoints(question);
@@ -302,7 +447,8 @@ function submitPlayerAnswer(selectedIndex) {
     playerScore = Math.max(0, playerScore - 2);
   }
 
-  const buttons = duelOptions?.querySelectorAll("button") || [];
+  const buttons =
+    duelOptions?.querySelectorAll("button") || [];
 
   buttons.forEach((button, index) => {
     button.disabled = true;
@@ -311,7 +457,10 @@ function submitPlayerAnswer(selectedIndex) {
       button.classList.add("correct-answer");
     }
 
-    if (index === selectedIndex && !playerRoundCorrect) {
+    if (
+      index === selectedIndex &&
+      !playerRoundCorrect
+    ) {
       button.classList.add("incorrect-answer");
     }
   });
@@ -322,13 +471,21 @@ function submitPlayerAnswer(selectedIndex) {
       : `Incorrect. −2 points where available. Correct answer: ${question.options[question.answerIndex]}`;
   }
 
-  if (duelPlayerScore) duelPlayerScore.textContent = String(playerScore);
+  if (duelPlayerScore) {
+    duelPlayerScore.textContent = String(playerScore);
+  }
 
   resolveRoundIfReady();
 }
 
+/* --------------------------------
+   SIMULATED BOT
+--------------------------------- */
+
 function submitBotAnswer(question) {
-  if (!duelRunning || roundEnded || botAnswered) return;
+  if (!duelRunning || roundEnded || botAnswered) {
+    return;
+  }
 
   botAnswered = true;
 
@@ -336,7 +493,10 @@ function submitBotAnswer(question) {
 
   const accuracy = Math.max(
     0.35,
-    Math.min(0.85, 0.85 - (difficulty - 1) * 0.07)
+    Math.min(
+      0.85,
+      0.85 - (difficulty - 1) * 0.07
+    )
   );
 
   botRoundCorrect = Math.random() < accuracy;
@@ -345,86 +505,130 @@ function submitBotAnswer(question) {
     botScore += getPoints(question);
   }
 
-  if (duelBotScore) duelBotScore.textContent = String(botScore);
+  if (duelBotScore) {
+    duelBotScore.textContent = String(botScore);
+  }
 
   resolveRoundIfReady();
 }
 
+/* --------------------------------
+   TIMER EXPIRATION
+--------------------------------- */
+
 function handleTimeout() {
   if (!duelRunning || roundEnded) return;
 
-  clearInterval(roundTimer);
-  roundTimer = null;
+  if (roundTimer !== null) {
+    clearInterval(roundTimer);
+    roundTimer = null;
+  }
 
   if (!playerAnswered) {
     playerAnswered = true;
     playerRoundCorrect = false;
 
-    const buttons = duelOptions?.querySelectorAll("button") || [];
+    const buttons =
+      duelOptions?.querySelectorAll("button") || [];
+
     buttons.forEach(button => {
       button.disabled = true;
     });
 
     if (duelFeedback) {
-      duelFeedback.textContent = "Time's up! You didn't answer in time.";
+      duelFeedback.textContent =
+        "Time's up! You didn't answer in time.";
     }
   }
 
   if (!botAnswered) {
-    clearTimeout(botTimer);
-    botTimer = null;
+    if (botTimer !== null) {
+      clearTimeout(botTimer);
+      botTimer = null;
+    }
+
     submitBotAnswer(duelQuestions[duelIndex]);
   }
 
   resolveRoundIfReady();
 }
 
+/* --------------------------------
+   ROUND RESULTS
+--------------------------------- */
+
 function resolveRoundIfReady() {
   if (!duelRunning || roundEnded) return;
-  if (!playerAnswered || !botAnswered) return;
+
+  if (!playerAnswered || !botAnswered) {
+    return;
+  }
 
   roundEnded = true;
+
   clearDuelTimers();
 
-  if (duelTimer) duelTimer.textContent = "Done";
+  if (duelTimer) {
+    duelTimer.textContent = "Done";
+  }
+
+  let outcome;
+
+  if (playerRoundCorrect && botRoundCorrect) {
+    outcome = "Both answered correctly.";
+  } else if (playerRoundCorrect) {
+    outcome = "You won this round!";
+  } else if (botRoundCorrect) {
+    outcome = "The bot won this round.";
+  } else {
+    outcome = "Neither scored on this question.";
+  }
 
   if (duelFeedback) {
-    const outcome =
-      playerRoundCorrect && botRoundCorrect
-        ? "Both answered correctly."
-        : playerRoundCorrect
-          ? "You won this round!"
-          : botRoundCorrect
-            ? "The bot won this round."
-            : "Neither scored on this question.";
-
     duelFeedback.textContent += ` ${outcome}`;
   }
 
   if (duelNext) {
     duelNext.hidden = false;
+
     duelNext.textContent =
-      duelIndex === duelQuestions.length - 1 ? "View Results" : "Next Question";
+      duelIndex === duelQuestions.length - 1
+        ? "View Results"
+        : "Next Question";
   }
 }
 
+/* --------------------------------
+   FINAL DUEL RESULTS
+--------------------------------- */
+
 function finishDuel() {
   clearDuelTimers();
+
   duelRunning = false;
+  roundEnded = true;
 
-  if (duelQuestion) duelQuestion.textContent = "Duel complete";
-  if (duelOptions) duelOptions.replaceChildren();
-
-  if (duelProgress) {
-    duelProgress.textContent = `${duelQuestions.length} questions completed`;
+  if (duelQuestion) {
+    duelQuestion.textContent = "Duel complete";
   }
 
-  if (duelTimer) duelTimer.textContent = "—";
+  if (duelOptions) {
+    duelOptions.replaceChildren();
+  }
+
+  if (duelProgress) {
+    duelProgress.textContent =
+      `${duelQuestions.length} questions completed`;
+  }
+
+  if (duelTimer) {
+    duelTimer.textContent = "—";
+  }
 
   let result;
 
   if (playerScore > botScore) {
-    result = "You won the duel!";
+    result = "🏆 You won the duel!";
   } else if (playerScore < botScore) {
     result = "The bot won this duel. Try again!";
   } else {
@@ -436,20 +640,46 @@ function finishDuel() {
       `${result} Final score — You: ${playerScore}, Bot: ${botScore}.`;
   }
 
-  if (duelNext) duelNext.hidden = true;
-  if (duelExit) duelExit.textContent = "Return to Practice";
+  if (duelNext) {
+    duelNext.hidden = true;
+  }
+
+  if (duelExit) {
+    duelExit.textContent = "Return to Practice";
+  }
 }
+
+/* --------------------------------
+   EXIT AND RESET
+--------------------------------- */
 
 function exitDuel() {
   clearDuelTimers();
 
   duelRunning = false;
+  roundEnded = true;
+
   duelQuestions = [];
+  duelIndex = 0;
+
+  playerScore = 0;
+  botScore = 0;
+
+  playerAnswered = false;
+  botAnswered = false;
+
+  playerRoundCorrect = false;
+  botRoundCorrect = false;
 
   hideDuel();
 
-  if (duelExit) duelExit.textContent = "Exit Challenge";
-  if (modeSelect) modeSelect.value = "practice";
+  if (duelExit) {
+    duelExit.textContent = "Exit Challenge";
+  }
+
+  if (modeSelect) {
+    modeSelect.value = "practice";
+  }
 
   updateModeDescription();
 }
@@ -463,13 +693,27 @@ duelNext?.addEventListener("click", () => {
 
 duelExit?.addEventListener("click", exitDuel);
 
-// Start a duel when the engine supplies the selected questions.
+/* --------------------------------
+   QUESTION ENGINE INTEGRATION
+--------------------------------- */
+
 window.addEventListener("hc:questions-loaded", event => {
-  const { questions, faction, mode } = event.detail || {};
+  const {
+    questions,
+    faction,
+    mode
+  } = event.detail || {};
 
-  if (faction) setFaction(faction);
+  if (faction) {
+    setFaction(faction);
+  }
 
-  if (currentFaction !== "gamers" || mode !== "quick-duel") return;
+  if (
+    currentFaction !== "gamers" ||
+    mode !== "quick-duel"
+  ) {
+    return;
+  }
 
   startQuickDuel(questions);
 });
