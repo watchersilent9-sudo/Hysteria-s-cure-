@@ -2,324 +2,349 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-  <title>Question Engine | Hysteria's Cure</title>
+    <meta name="theme-color" content="#08090d">
+    <meta name="description" content="Hysteria's Cure Question Engine — Learn. Master. Advance.">
 
-  <link rel="stylesheet" href="css/style.css">
-  <link rel="stylesheet" href="css/faction-themes.css">
-  <link rel="stylesheet" href="css/question-engine.css">
+    <title>Question Engine | Hysteria's Cure</title>
 
-  <style>
-    .engine {
-      width: min(94%, 760px);
-      margin: 28px auto;
-    }
-
-    .student-navigation {
-      padding: 16px 6%;
-      border-bottom: 1px solid #353148;
-    }
-
-    .student-navigation a {
-      color: #c6a7ff;
-      text-decoration: none;
-      font-weight: 600;
-    }
-
-    .student-navigation a:hover {
-      text-decoration: underline;
-    }
-
-    .panel {
-      padding: 20px;
-      margin: 18px 0;
-      border: 1px solid #ded8e8;
-      border-radius: 16px;
-    }
-
-    .engine input,
-    .engine select,
-    .engine button {
-      box-sizing: border-box;
-      width: 100%;
-      padding: 12px;
-      margin: 7px 0;
-      border-radius: 9px;
-      font: inherit;
-    }
-
-    .stars {
-      display: grid;
-      grid-template-columns: repeat(7, minmax(0, 1fr));
-      gap: 5px;
-    }
-
-    .stars button {
-      padding: 10px 0;
-    }
-
-    .stars button.selected {
-      background: #6d4aff;
-      color: white;
-    }
-
-    .hint {
-      opacity: 0.8;
-      font-size: 0.92rem;
-    }
-
-    #gamer-modes {
-      border-color: #6d4aff;
-    }
-
-    #gamer-modes[hidden],
-    #duel-area[hidden] {
-      display: none;
-    }
-
-    .duel-scoreboard {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 12px;
-      text-align: center;
-    }
-
-    .duel-score {
-      padding: 14px;
-      border: 1px solid #ded8e8;
-      border-radius: 12px;
-    }
-
-    .duel-score strong {
-      display: block;
-      font-size: 1.6rem;
-      margin-top: 6px;
-    }
-
-    #duel-timer {
-      font-size: 2rem;
-      font-weight: 700;
-      text-align: center;
-    }
-
-    .duel-option.correct-answer {
-      border: 2px solid #238636;
-    }
-
-    .duel-option.incorrect-answer {
-      border: 2px solid #d73a49;
-    }
-
-    @media (max-width: 420px) {
-      .panel {
-        padding: 14px;
-      }
-
-      .stars {
-        gap: 3px;
-      }
-
-      .stars button {
-        font-size: 12px;
-      }
-    }
-  </style>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/faction-themes.css">
+    <link rel="stylesheet" href="css/question-engine.css">
 </head>
 
 <body>
-  <nav class="student-navigation">
-    <a href="student-dashboard.html">← Student Dashboard</a>
-  </nav>
 
-  <main class="engine">
-    <p><a href="index.html">← Home</a></p>
+    <nav class="student-navigation">
+        <a href="student-dashboard.html" class="back-link">
+            ← Student Dashboard
+        </a>
+    </nav>
 
-    <h1>Question Engine</h1>
-    <p>Failure is the disease. Learning is the cure.</p>
-    <p>Study any subject. Choose your challenge. Keep growing.</p>
+    <main class="engine" id="practice-engine">
 
-    <!-- LEARNING STREAKS -->
-    <section class="streak-panel" aria-label="Your learning streaks">
-      <div class="streak-heading">
-        <span>YOUR MOMENTUM</span>
-        <span class="streak-live">● ACTIVE</span>
-      </div>
+        <!-- ENGINE INTRODUCTION -->
 
-      <div class="streak-grid">
-        <div class="streak-stat">
-          <span class="streak-icon">🔥</span>
-          <strong id="streak-current">0</strong>
-          <span>Current streak</span>
-        </div>
+        <header class="engine-heading">
+            <div class="engine-brand">
+                <span class="engine-kicker">HYSTERIA'S CURE</span>
+                <span class="engine-version">QUESTION ENGINE</span>
+            </div>
 
-        <div class="streak-stat">
-          <span class="streak-icon">🏆</span>
-          <strong id="streak-best">0</strong>
-          <span>Personal best</span>
-        </div>
+            <h1>Knowledge is your weapon.</h1>
 
-        <div class="streak-stat">
-          <span class="streak-icon">📅</span>
-          <strong id="streak-daily">0</strong>
-          <span>Daily streak</span>
-        </div>
-      </div>
+            <p>
+                Choose your challenge. Test your understanding.
+                Discover what you truly know.
+            </p>
+        </header>
 
-      <p class="streak-note">
-        Every correct answer builds momentum. Keep learning consistently.
-      </p>
-    </section>
 
-    <!-- SUBJECT SELECTION -->
-    <section class="panel">
-      <h2>Find your subject</h2>
+        <!-- CONFIGURATION WORKSPACE -->
 
-      <label for="subject-search">Search for a subject</label>
-      <input
-        id="subject-search"
-        type="search"
-        placeholder="e.g. Physics, Literature, Economics"
-      >
+        <section id="practice-setup">
 
-      <label for="topic-search">Topic or concept</label>
-      <input
-        id="topic-search"
-        type="search"
-        placeholder="e.g. Electricity, Poetry, Demand"
-      >
+            <!-- STREAK DASHBOARD -->
 
-      <p class="hint">
-        Enter the subject and topic you want to practise.
-      </p>
-    </section>
+            <section class="streak-dashboard panel" id="streak-panel">
 
-    <!-- LEARNING MATERIALS -->
-    <section class="panel">
-      <h2>Your learning materials</h2>
-      <p>Bring your own textbooks, notes, and past questions.</p>
+                <article class="streak-card">
+                    <span class="streak-icon">CURRENT</span>
+                    <strong class="streak-value" id="streak-current">0</strong>
+                    <span class="streak-label">Answer Streak</span>
+                </article>
 
-      <label for="materials">Select documents</label>
-      <input
-        id="materials"
-        type="file"
-        accept=".pdf,.txt,.doc,.docx"
-        multiple
-      >
+                <article class="streak-card">
+                    <span class="streak-icon">BEST</span>
+                    <strong class="streak-value" id="streak-best">0</strong>
+                    <span class="streak-label">Personal Best</span>
+                </article>
 
-      <p id="file-list" class="hint" aria-live="polite">
-        No files selected.
-      </p>
+                <article class="streak-card">
+                    <span class="streak-icon">DAILY</span>
+                    <strong class="streak-value" id="streak-daily">0</strong>
+                    <span class="streak-label">Practice Streak</span>
+                </article>
 
-      <p class="hint">
-        Files are not uploaded or processed yet.
-      </p>
-    </section>
+            </section>
 
-    <!-- GAMER MODES -->
-    <section class="panel" id="gamer-modes" hidden>
-      <h2>Game Mode</h2>
-      <p>Choose how you want to compete.</p>
 
-      <label for="game-mode">Challenge mode</label>
+            <!-- SUBJECT SELECTION -->
 
-      <select id="game-mode">
-        <option value="practice">Normal Practice</option>
-        <option value="quick-duel">Quick Duel</option>
-        <option value="survival">Survival</option>
-        <option value="ranked">Ranked Challenge</option>
-      </select>
+            <section class="panel setup-panel">
 
-      <p class="hint" id="game-mode-description" aria-live="polite">
-        Practise at your own pace.
-      </p>
-    </section>
+                <div class="section-heading">
+                    <span class="section-index">01</span>
+                    <div>
+                        <h2>Choose your subject</h2>
+                        <p>Select the area you want to master.</p>
+                    </div>
+                </div>
 
-    <!-- DIFFICULTY AND PRACTICE SETTINGS -->
-    <section class="panel">
-      <h2>Choose your difficulty</h2>
-      <p>You're in control. Pick any star level.</p>
+                <div class="form-group">
+                    <label for="subject-search">Subject</label>
+                    <input
+                        type="text"
+                        id="subject-search"
+                        placeholder="Search or enter a subject..."
+                        autocomplete="off"
+                    >
+                </div>
 
-      <div class="stars" id="star-selector">
-        <button type="button" data-level="1" class="selected">1★</button>
-        <button type="button" data-level="2">2★</button>
-        <button type="button" data-level="3">3★</button>
-        <button type="button" data-level="4">4★</button>
-        <button type="button" data-level="5">5★</button>
-        <button type="button" data-level="6">6★</button>
-        <button type="button" data-level="7">7★</button>
-      </div>
+                <div class="form-group">
+                    <label for="topic-search">Topic</label>
+                    <input
+                        type="text"
+                        id="topic-search"
+                        placeholder="Choose a topic or leave empty..."
+                        autocomplete="off"
+                    >
+                </div>
 
-      <p id="star-description">1 star — Foundation recall</p>
+            </section>
 
-      <div class="practice-controls">
-        <label for="question-count">Number of questions</label>
 
-        <select id="question-count">
-          <option value="5">5 questions</option>
-          <option value="10" selected>10 questions</option>
-          <option value="20">20 questions</option>
-          <option value="50">50 questions</option>
-        </select>
+            <!-- MATERIALS -->
 
-        <label for="practice-strategy">Question order</label>
+            <section class="panel setup-panel">
 
-        <select id="practice-strategy">
-          <option value="random" selected>Random practice</option>
-          <option value="progressive">Easier to harder</option>
-          <option value="challenge">Harder to easier</option>
-        </select>
-      </div>
+                <div class="section-heading">
+                    <span class="section-index">02</span>
+                    <div>
+                        <h2>Your materials</h2>
+                        <p>Keep your learning resources organised.</p>
+                    </div>
+                </div>
 
-      <button type="button" id="find-questions">
-        Find Questions
-      </button>
+                <div class="form-group">
+                    <label for="materials">Upload materials</label>
 
-      <p id="engine-message" aria-live="polite"></p>
+                    <input
+                        type="file"
+                        id="materials"
+                        accept=".pdf,.doc,.docx,.txt"
+                        multiple
+                    >
 
-      <p id="catalogue-status" role="status" aria-live="polite">
-        Checking question catalogue...
-      </p>
-    </section>
+                    <p class="hint">
+                        Uploading files here does not automatically
+                        guarantee that their contents will be processed.
+                    </p>
+                </div>
 
-    <!-- QUICK DUEL INTERFACE -->
-    <section class="panel" id="duel-area" hidden aria-live="polite">
-      <h2 id="duel-title">Quick Duel</h2>
+                <div id="file-list"></div>
 
-      <div class="duel-scoreboard">
-        <div class="duel-score">
-          <span>You</span>
-          <strong id="duel-player-score">0</strong>
-        </div>
+            </section>
 
-        <div class="duel-score">
-          <span>Bot</span>
-          <strong id="duel-bot-score">0</strong>
-        </div>
-      </div>
 
-      <p id="duel-progress" class="hint"></p>
-      <p id="duel-timer">5</p>
+            <!-- GAMER MODES -->
 
-      <h3 id="duel-question"></h3>
+            <section class="panel setup-panel" id="gamer-modes" hidden>
 
-      <div id="duel-options"></div>
+                <div class="section-heading">
+                    <span class="section-index">03</span>
+                    <div>
+                        <h2>Game modes</h2>
+                        <p>Choose a different way to practise.</p>
+                    </div>
+                </div>
 
-      <p id="duel-feedback" aria-live="polite"></p>
+                <div class="form-group">
+                    <label for="game-mode">Select mode</label>
 
-      <button type="button" id="duel-next" hidden>
-        Next Question
-      </button>
+                    <select id="game-mode">
+                        <option value="">Standard Practice</option>
+                        <option value="duel">Quick Duel</option>
+                    </select>
+                </div>
 
-      <button type="button" id="duel-exit">
-        Exit Challenge
-      </button>
-    </section>
-  </main>
+                <p id="game-mode-description" class="hint"></p>
 
-  <script type="module" src="js/question-engine.js"></script>
-  <script type="module" src="js/faction-theme.js"></script>
-  <script type="module" src="js/gamer-modes.js"></script>
+            </section>
+
+
+            <!-- DIFFICULTY -->
+
+            <section class="panel setup-panel">
+
+                <div class="section-heading">
+                    <span class="section-index">04</span>
+                    <div>
+                        <h2>Choose your difficulty</h2>
+                        <p>Seven levels. Increasing complexity.</p>
+                    </div>
+                </div>
+
+                <div id="star-selector" class="difficulty-selector">
+
+                    <button type="button" data-level="1">1</button>
+                    <button type="button" data-level="2">2</button>
+                    <button type="button" data-level="3">3</button>
+                    <button type="button" data-level="4">4</button>
+                    <button type="button" data-level="5">5</button>
+                    <button type="button" data-level="6">6</button>
+                    <button type="button" data-level="7">7</button>
+
+                </div>
+
+                <p id="star-description">
+                    Select a difficulty level.
+                </p>
+
+            </section>
+
+
+            <!-- SESSION SETTINGS -->
+
+            <section class="panel setup-panel">
+
+                <div class="section-heading">
+                    <span class="section-index">05</span>
+                    <div>
+                        <h2>Session settings</h2>
+                        <p>Configure your practice session.</p>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="question-count">Number of questions</label>
+
+                    <input
+                        type="number"
+                        id="question-count"
+                        min="1"
+                        max="100"
+                        value="10"
+                    >
+                </div>
+
+                <div class="form-group">
+                    <label for="practice-strategy">Practice strategy</label>
+
+                    <select id="practice-strategy">
+                        <option value="random">Random</option>
+                        <option value="progressive">Progressive</option>
+                        <option value="challenge">Challenge</option>
+                    </select>
+                </div>
+
+            </section>
+
+
+            <!-- START SESSION -->
+
+            <section class="launch-panel">
+
+                <div>
+                    <span class="launch-kicker">READY WHEN YOU ARE</span>
+                    <h2>Your next challenge awaits.</h2>
+                    <p>
+                        Find questions and enter your practice session.
+                    </p>
+                </div>
+
+                <button
+                    type="button"
+                    id="find-questions"
+                    class="button button-primary launch-button"
+                >
+                    Find Questions
+                    <span aria-hidden="true">→</span>
+                </button>
+
+            </section>
+
+            <div id="engine-message" role="status" aria-live="polite"></div>
+
+            <div id="catalogue-status"></div>
+
+        </section>
+
+
+        <!-- QUESTION STAGE
+             JavaScript creates the actual question interface.
+        -->
+
+        <section id="question-stage">
+
+            <div class="stage-topline">
+                <span>QUESTION STAGE</span>
+                <span class="stage-indicator">ACTIVE SESSION</span>
+            </div>
+
+            <div id="question-area" hidden></div>
+
+            <div id="question-results" hidden></div>
+
+        </section>
+
+
+        <!-- QUICK DUEL -->
+
+        <section id="duel-area" hidden>
+
+            <div class="duel-heading">
+                <span class="engine-kicker">HYSTERIA'S CURE</span>
+                <h2 id="duel-title">Quick Duel</h2>
+            </div>
+
+            <div class="duel-scoreboard">
+
+                <div>
+                    <span>Your Score</span>
+                    <strong id="duel-player-score">0</strong>
+                </div>
+
+                <div>
+                    <span>Opponent</span>
+                    <strong id="duel-bot-score">0</strong>
+                </div>
+
+            </div>
+
+            <div class="duel-status">
+                <span id="duel-progress"></span>
+                <span id="duel-timer"></span>
+            </div>
+
+            <div id="duel-question"></div>
+
+            <div id="duel-options"></div>
+
+            <div id="duel-feedback" aria-live="polite"></div>
+
+            <div class="duel-actions">
+
+                <button
+                    type="button"
+                    id="duel-next"
+                    class="button button-primary"
+                >
+                    Next
+                </button>
+
+                <button
+                    type="button"
+                    id="duel-exit"
+                    class="button button-secondary"
+                >
+                    Exit Duel
+                </button>
+
+            </div>
+
+        </section>
+
+    </main>
+
+
+    <!-- APPLICATION SCRIPTS -->
+
+    <script type="module" src="js/question-engine.js"></script>
+    <script type="module" src="js/faction-theme.js"></script>
+    <script type="module" src="js/gamer-modes.js"></script>
+
 </body>
 </html>
