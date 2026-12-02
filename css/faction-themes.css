@@ -1,8 +1,9 @@
 
 /* =========================================
    HYSTERIA'S CURE
-   DESIGN SYSTEM 2.0
+   DESIGN SYSTEM 3.0
    FACTION THEMES
+   Obsidian Foundation
 ========================================= */
 
 
@@ -11,11 +12,12 @@
 ========================================= */
 
 :root {
-    --accent-glow: rgba(185, 154, 255, 0.14);
+    --accent-glow: rgba(167, 139, 250, 0.14);
+
     --faction-gradient:
         linear-gradient(
             135deg,
-            rgba(185, 154, 255, 0.12),
+            rgba(167, 139, 250, 0.12),
             transparent 75%
         );
 }
@@ -27,25 +29,30 @@
 ========================================= */
 
 :root[data-faction="readers"] {
-    --bg-primary: #101711;
-    --bg-secondary: #17231a;
-    --bg-card: #1d2c21;
-    --bg-elevated: #26392b;
-    --bg-input: #141f17;
 
-    --text-primary: #f0f8ef;
-    --text-secondary: #b4c9b3;
-    --text-muted: #8fa991;
+    /* Shared dark foundation */
+    --bg-primary: #080b09;
+    --bg-secondary: #101511;
+    --bg-card: #151c17;
+    --bg-elevated: #1c261e;
+    --bg-input: #0d130f;
 
+    /* Typography */
+    --text-primary: #f0f8f1;
+    --text-secondary: #b3c6b6;
+    --text-muted: #819786;
+
+    /* Faction identity */
     --accent: #83c995;
     --accent-bright: #b0e5b9;
     --accent-dark: #347a4a;
     --accent-soft: rgba(131, 201, 149, 0.13);
 
-    --border: rgba(131, 201, 149, 0.16);
-    --border-strong: rgba(131, 201, 149, 0.28);
+    /* Borders and atmosphere */
+    --border: rgba(131, 201, 149, 0.13);
+    --border-strong: rgba(131, 201, 149, 0.25);
 
-    --accent-glow: rgba(131, 201, 149, 0.14);
+    --accent-glow: rgba(131, 201, 149, 0.15);
 
     --faction-gradient:
         linear-gradient(
@@ -62,25 +69,30 @@
 ========================================= */
 
 :root[data-faction="gamers"] {
-    --bg-primary: #160e12;
-    --bg-secondary: #24131d;
-    --bg-card: #301927;
-    --bg-elevated: #3b2030;
-    --bg-input: #1d1119;
 
+    /* Shared dark foundation */
+    --bg-primary: #0d080b;
+    --bg-secondary: #151015;
+    --bg-card: #1d151c;
+    --bg-elevated: #291c26;
+    --bg-input: #120d11;
+
+    /* Typography */
     --text-primary: #fff1f5;
     --text-secondary: #d1aeba;
-    --text-muted: #aa8494;
+    --text-muted: #a18492;
 
+    /* Faction identity */
     --accent: #f078a0;
     --accent-bright: #ffb0c8;
     --accent-dark: #a92f5b;
     --accent-soft: rgba(240, 120, 160, 0.13);
 
-    --border: rgba(240, 120, 160, 0.17);
-    --border-strong: rgba(240, 120, 160, 0.29);
+    /* Borders and atmosphere */
+    --border: rgba(240, 120, 160, 0.14);
+    --border-strong: rgba(240, 120, 160, 0.27);
 
-    --accent-glow: rgba(240, 120, 160, 0.15);
+    --accent-glow: rgba(240, 120, 160, 0.16);
 
     --faction-gradient:
         linear-gradient(
@@ -97,25 +109,30 @@
 ========================================= */
 
 :root[data-faction="movie-lovers"] {
-    --bg-primary: #10131c;
-    --bg-secondary: #191f2d;
-    --bg-card: #222b3c;
-    --bg-elevated: #2c374b;
-    --bg-input: #151b28;
 
+    /* Shared dark foundation */
+    --bg-primary: #080b11;
+    --bg-secondary: #10151e;
+    --bg-card: #151d29;
+    --bg-elevated: #1d2939;
+    --bg-input: #0c121b;
+
+    /* Typography */
     --text-primary: #f1f5ff;
     --text-secondary: #b4c1d8;
-    --text-muted: #8c9bb6;
+    --text-muted: #8495b1;
 
+    /* Faction identity */
     --accent: #78baff;
     --accent-bright: #b1d9ff;
     --accent-dark: #326cb4;
     --accent-soft: rgba(120, 186, 255, 0.13);
 
-    --border: rgba(120, 186, 255, 0.17);
-    --border-strong: rgba(120, 186, 255, 0.29);
+    /* Borders and atmosphere */
+    --border: rgba(120, 186, 255, 0.14);
+    --border-strong: rgba(120, 186, 255, 0.27);
 
-    --accent-glow: rgba(120, 186, 255, 0.15);
+    --accent-glow: rgba(120, 186, 255, 0.16);
 
     --faction-gradient:
         linear-gradient(
@@ -132,25 +149,30 @@
 ========================================= */
 
 :root[data-faction="independent"] {
-    --bg-primary: #15120e;
-    --bg-secondary: #211b14;
-    --bg-card: #2c2419;
-    --bg-elevated: #382e20;
-    --bg-input: #1b1711;
 
+    /* Shared dark foundation */
+    --bg-primary: #0d0b08;
+    --bg-secondary: #15120d;
+    --bg-card: #1e1912;
+    --bg-elevated: #292216;
+    --bg-input: #120f0a;
+
+    /* Typography */
     --text-primary: #fff8ec;
     --text-secondary: #d0c0a5;
-    --text-muted: #a99576;
+    --text-muted: #a18d70;
 
+    /* Faction identity */
     --accent: #d6ad68;
     --accent-bright: #f1d49d;
     --accent-dark: #936b31;
     --accent-soft: rgba(214, 173, 104, 0.13);
 
-    --border: rgba(214, 173, 104, 0.17);
-    --border-strong: rgba(214, 173, 104, 0.29);
+    /* Borders and atmosphere */
+    --border: rgba(214, 173, 104, 0.14);
+    --border-strong: rgba(214, 173, 104, 0.27);
 
-    --accent-glow: rgba(214, 173, 104, 0.15);
+    --accent-glow: rgba(214, 173, 104, 0.16);
 
     --faction-gradient:
         linear-gradient(
@@ -166,6 +188,7 @@
 ========================================= */
 
 :root[data-theme="light"][data-faction="readers"] {
+
     color-scheme: light;
 
     --bg-primary: #f1f7f1;
@@ -195,6 +218,7 @@
 ========================================= */
 
 :root[data-theme="light"][data-faction="gamers"] {
+
     color-scheme: light;
 
     --bg-primary: #fff3f6;
@@ -224,6 +248,7 @@
 ========================================= */
 
 :root[data-theme="light"][data-faction="movie-lovers"] {
+
     color-scheme: light;
 
     --bg-primary: #f1f6ff;
@@ -253,6 +278,7 @@
 ========================================= */
 
 :root[data-theme="light"][data-faction="independent"] {
+
     color-scheme: light;
 
     --bg-primary: #faf6ed;
@@ -300,6 +326,11 @@ body {
     border-color: var(--border);
 }
 
+
+/* =========================================
+   11. TYPOGRAPHY
+========================================= */
+
 .section-heading h2,
 .about-content h2,
 .get-started h2,
@@ -332,7 +363,7 @@ body {
 
 
 /* =========================================
-   11. CARDS AND PANELS
+   12. CARDS AND PANELS
 ========================================= */
 
 .feature-card,
@@ -391,7 +422,7 @@ body {
 
 
 /* =========================================
-   12. BUTTONS AND LINKS
+   13. BUTTONS AND LINKS
 ========================================= */
 
 .button-primary,
@@ -422,7 +453,7 @@ a:hover {
 
 
 /* =========================================
-   13. FORMS AND QUESTION ENGINE
+   14. FORMS AND QUESTION ENGINE
 ========================================= */
 
 input,
@@ -471,7 +502,7 @@ input[type="file"]::file-selector-button {
 
 
 /* =========================================
-   14. QUESTION AND ANSWER STATES
+   15. QUESTION AND ANSWER STATES
 ========================================= */
 
 .question-card button,
@@ -499,7 +530,7 @@ input[type="file"]::file-selector-button {
 
 
 /* =========================================
-   15. TABLES AND SEPARATORS
+   16. TABLES AND SEPARATORS
 ========================================= */
 
 table {
@@ -518,7 +549,7 @@ hr {
 
 
 /* =========================================
-   16. ACCESSIBILITY
+   17. ACCESSIBILITY
 ========================================= */
 
 ::selection {
@@ -537,7 +568,7 @@ textarea:focus-visible {
 
 
 /* =========================================
-   17. THEME TRANSITIONS
+   18. THEME TRANSITIONS
 ========================================= */
 
 body,
@@ -566,7 +597,7 @@ textarea {
 
 
 /* =========================================
-   18. REDUCED MOTION
+   19. REDUCED MOTION
 ========================================= */
 
 @media (prefers-reduced-motion: reduce) {
