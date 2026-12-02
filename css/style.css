@@ -1,8 +1,9 @@
 
 /* =========================================
    HYSTERIA'S CURE
-   DESIGN SYSTEM 2.0
+   DESIGN SYSTEM 3.0
    Main Stylesheet
+   Obsidian / Charcoal Foundation
 ========================================= */
 
 
@@ -13,37 +14,45 @@
 :root {
     color-scheme: dark;
 
-    --bg-primary: #11101b;
-    --bg-secondary: #1c1a29;
-    --bg-card: #211f30;
-    --bg-elevated: #29263a;
-    --bg-input: #171521;
+    /* Backgrounds */
+    --bg-primary: #08090d;
+    --bg-secondary: #101116;
+    --bg-card: #15171e;
+    --bg-elevated: #1d2029;
+    --bg-input: #0d0f14;
 
-    --text-primary: #f5f1ff;
-    --text-secondary: #b5aec5;
-    --text-muted: #8e879f;
+    /* Typography */
+    --text-primary: #f4f4f7;
+    --text-secondary: #a5a7b1;
+    --text-muted: #747783;
 
-    --accent: #b99aff;
-    --accent-bright: #d0baff;
-    --accent-dark: #895fce;
-    --accent-soft: rgba(185, 154, 255, 0.12);
+    /* Accent */
+    --accent: #a78bfa;
+    --accent-bright: #c4b5fd;
+    --accent-dark: #805ad5;
+    --accent-soft: rgba(167, 139, 250, 0.12);
 
-    --success: #56c99a;
-    --warning: #e8b75d;
-    --danger: #f07886;
+    /* Status */
+    --success: #4ade80;
+    --warning: #fbbf24;
+    --danger: #fb7185;
 
-    --border: rgba(255, 255, 255, 0.09);
-    --border-strong: rgba(255, 255, 255, 0.16);
+    /* Borders */
+    --border: rgba(255, 255, 255, 0.075);
+    --border-strong: rgba(255, 255, 255, 0.14);
 
-    --shadow-small: 0 4px 14px rgba(0, 0, 0, 0.12);
-    --shadow-medium: 0 12px 32px rgba(0, 0, 0, 0.20);
-    --shadow-large: 0 24px 60px rgba(0, 0, 0, 0.25);
+    /* Shadows */
+    --shadow-small: 0 4px 14px rgba(0, 0, 0, 0.22);
+    --shadow-medium: 0 12px 32px rgba(0, 0, 0, 0.32);
+    --shadow-large: 0 24px 60px rgba(0, 0, 0, 0.42);
 
+    /* Radius */
     --radius-small: 10px;
     --radius-medium: 16px;
     --radius-large: 22px;
     --radius-full: 999px;
 
+    /* Spacing */
     --space-1: 4px;
     --space-2: 8px;
     --space-3: 12px;
@@ -54,17 +63,20 @@
     --space-10: 40px;
     --space-12: 48px;
 
+    /* Layout */
     --container-width: 1180px;
     --content-width: 900px;
-
     --header-height: 76px;
 
+    /* Typography */
     --font-main: "Inter", "Segoe UI", Roboto,
                  Helvetica, Arial, sans-serif;
 
+    /* Motion */
     --transition-fast: 150ms ease;
     --transition-normal: 220ms ease;
 }
+
 
 /* Optional light theme.
    Activate using data-theme="light" on <html>. */
@@ -86,6 +98,10 @@
     --accent-bright: #916bdc;
     --accent-dark: #6340aa;
     --accent-soft: rgba(121, 82, 199, 0.10);
+
+    --success: #168a52;
+    --warning: #a66b08;
+    --danger: #d43f59;
 
     --border: rgba(40, 30, 60, 0.10);
     --border-strong: rgba(40, 30, 60, 0.18);
@@ -305,7 +321,7 @@ p {
 
 .button-primary:hover {
     background: var(--accent-bright);
-    box-shadow: 0 6px 20px rgba(185, 154, 255, 0.18);
+    box-shadow: 0 6px 20px rgba(167, 139, 250, 0.20);
 }
 
 .button-secondary {
@@ -555,7 +571,7 @@ label {
     background:
         radial-gradient(
             circle at top right,
-            rgba(137, 95, 206, 0.24),
+            var(--accent-soft),
             transparent 65%
         ),
         var(--bg-card);
