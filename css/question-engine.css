@@ -2,7 +2,7 @@
 /*
 =========================================================
  HYSTERIA'S CURE — QUESTION ENGINE
- Dedicated interface stylesheet
+ Modern Obsidian Interface
 =========================================================
 */
 
@@ -11,9 +11,10 @@
 ------------------------------------------------------- */
 
 .engine {
-    width: min(100% - 28px, 1000px);
-    margin: 32px auto 60px;
+    width: min(100% - 28px, 1120px);
+    margin: 28px auto 60px;
     color: var(--text-primary);
+    transition: width 250ms ease, margin 250ms ease;
 }
 
 .engine *,
@@ -45,12 +46,12 @@
 }
 
 /* -------------------------------------------------------
-   2. ENGINE PANELS
+   2. PANELS
 ------------------------------------------------------- */
 
 .engine .panel {
-    padding: clamp(16px, 3vw, 26px);
-    margin-bottom: 22px;
+    padding: clamp(18px, 3vw, 28px);
+    margin-bottom: 20px;
     background: var(--bg-card);
     border: 1px solid var(--border);
     border-radius: var(--radius-large);
@@ -81,9 +82,7 @@
     background: var(--bg-secondary);
     border: 1px solid var(--border);
     border-radius: var(--radius-medium);
-    transition:
-        transform var(--transition-fast),
-        border-color var(--transition-fast);
+    transition: transform 180ms ease, border-color 180ms ease;
 }
 
 .streak-card:hover {
@@ -94,7 +93,7 @@
 .streak-icon {
     display: block;
     margin-bottom: 8px;
-    font-size: 25px;
+    font-size: 22px;
 }
 
 .streak-value {
@@ -115,22 +114,20 @@
 }
 
 /* -------------------------------------------------------
-   4. SEARCH AND QUESTION CONFIGURATION
+   4. CONFIGURATION INPUTS
 ------------------------------------------------------- */
 
 .engine input,
 .engine select {
     width: 100%;
     min-width: 0;
-    padding: 12px 14px;
+    padding: 13px 14px;
     color: var(--text-primary);
     background: var(--bg-input);
     border: 1px solid var(--border-strong);
     border-radius: var(--radius-small);
     outline: none;
-    transition:
-        border-color var(--transition-fast),
-        box-shadow var(--transition-fast);
+    transition: border-color 180ms ease, box-shadow 180ms ease;
 }
 
 .engine input:focus,
@@ -148,7 +145,7 @@
     margin-bottom: 7px;
     color: var(--text-secondary);
     font-size: 13px;
-    font-weight: 600;
+    font-weight: 650;
 }
 
 .engine .form-group {
@@ -169,14 +166,14 @@
 #star-selector button,
 #star-selector .star-option {
     width: auto;
-    min-width: 42px;
-    padding: 9px 12px;
+    min-width: 44px;
+    padding: 10px 13px;
     margin: 0;
     color: var(--text-secondary);
     background: var(--bg-secondary);
     border: 1px solid var(--border);
     border-radius: var(--radius-small);
-    transition: all var(--transition-fast);
+    transition: all 180ms ease;
 }
 
 #star-selector button:hover,
@@ -192,27 +189,27 @@
     border-color: var(--accent);
 }
 
-#star-description {
-    margin-top: 10px;
-    color: var(--text-muted);
-    font-size: 13px;
-    line-height: 1.6;
-}
-
 /* -------------------------------------------------------
    6. ENGINE MESSAGES
 ------------------------------------------------------- */
 
+#star-description {
+    margin-top: 10px;
+    color: var(--text-muted);
+    font-size: 13px;
+    line-height: 1.7;
+}
+
 #engine-message,
 #catalogue-status {
     margin: 14px 0;
-    padding: 12px 14px;
+    padding: 13px 15px;
     color: var(--text-secondary);
     background: var(--bg-secondary);
     border-left: 3px solid var(--accent);
     border-radius: 0 var(--radius-small) var(--radius-small) 0;
     font-size: 13px;
-    line-height: 1.6;
+    line-height: 1.7;
     overflow-wrap: anywhere;
 }
 
@@ -224,11 +221,11 @@
 .hint {
     color: var(--text-muted);
     font-size: 12px;
-    line-height: 1.6;
+    line-height: 1.7;
 }
 
 /* -------------------------------------------------------
-   7. QUESTION AREA
+   7. QUESTION STAGE
 ------------------------------------------------------- */
 
 #question-area {
@@ -236,13 +233,19 @@
     animation: engine-enter 350ms ease both;
 }
 
-.question-card {
-    overflow: hidden;
+#question-area.question-card-live {
+    width: 100%;
+    max-width: 100%;
+    padding: clamp(22px, 4vw, 42px);
+    margin: 22px auto;
     background: var(--bg-card);
     border: 1px solid var(--border);
     border-radius: var(--radius-large);
     box-shadow: var(--shadow-medium);
+    animation: engine-enter 300ms ease both;
 }
+
+/* Question header */
 
 .question-header {
     display: flex;
@@ -250,8 +253,9 @@
     justify-content: space-between;
     align-items: center;
     gap: 10px;
-    padding: 16px 20px;
-    background: var(--bg-secondary);
+    padding: 13px 0;
+    margin-bottom: 24px;
+    background: transparent;
     border-bottom: 1px solid var(--border);
 }
 
@@ -261,26 +265,43 @@
     font-weight: 700;
 }
 
+.question-header p {
+    margin: 3px 0;
+}
+
 .question-header .difficulty,
 .question-header .question-number {
-    padding: 6px 10px;
+    padding: 7px 11px;
+    color: var(--accent-bright);
     background: var(--accent-soft);
     border-radius: var(--radius-full);
-    color: var(--accent-bright);
 }
 
-.question-content {
-    padding: clamp(18px, 4vw, 30px);
+/* Question metadata */
+
+.question-eyebrow {
+    margin-bottom: 12px;
+    color: var(--accent-bright);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 1.7px;
+    text-transform: uppercase;
 }
+
+/* Question text */
 
 .question-text {
-    margin: 0 0 24px;
+    margin: 0 0 28px;
     color: var(--text-primary);
-    font-size: clamp(17px, 2.5vw, 21px);
+    font-size: clamp(19px, 2.8vw, 26px);
     font-weight: 650;
     line-height: 1.75;
     overflow-wrap: anywhere;
 }
+
+/* -------------------------------------------------------
+   8. QUESTION PROGRESS
+------------------------------------------------------- */
 
 .question-progress {
     width: 100%;
@@ -298,37 +319,71 @@
     transition: width 300ms ease;
 }
 
+.question-progress-wrap {
+    margin-bottom: 30px;
+}
+
+.question-progress-meta {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 10px;
+    color: var(--text-muted);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.question-progress-track {
+    width: 100%;
+    height: 8px;
+    overflow: hidden;
+    background: var(--bg-elevated);
+    border-radius: var(--radius-full);
+}
+
+.question-progress-fill {
+    height: 100%;
+    background: var(--accent);
+    border-radius: inherit;
+    transition: width 350ms ease;
+}
+
 /* -------------------------------------------------------
-   8. ANSWER OPTIONS
+   9. ANSWER OPTIONS
 ------------------------------------------------------- */
 
-.answer-options {
+.answer-options,
+.question-options {
     display: grid;
-    gap: 12px;
+    gap: 13px;
+    margin-top: 18px;
 }
 
 .answer-option {
     display: flex;
     align-items: flex-start;
-    gap: 12px;
+    gap: 13px;
     width: 100%;
-    padding: 15px 16px;
+    min-height: 56px;
+    padding: 16px 18px;
     margin: 0;
     color: var(--text-primary);
     text-align: left;
+    white-space: normal;
+    line-height: 1.65;
     background: var(--bg-secondary);
     border: 1px solid var(--border);
     border-radius: var(--radius-medium);
     transition:
-        background var(--transition-fast),
-        border-color var(--transition-fast),
-        transform var(--transition-fast);
+        background 180ms ease,
+        border-color 180ms ease,
+        transform 180ms ease;
 }
 
 .answer-option:hover:not(:disabled) {
     background: var(--accent-soft);
     border-color: var(--accent);
-    transform: translateY(-1px);
+    transform: translateY(-2px);
 }
 
 .answer-option:focus-visible {
@@ -354,9 +409,9 @@
 
 .answer-letter {
     display: flex;
-    flex: 0 0 30px;
-    width: 30px;
-    height: 30px;
+    flex: 0 0 32px;
+    width: 32px;
+    height: 32px;
     justify-content: center;
     align-items: center;
     color: var(--text-secondary);
@@ -379,16 +434,20 @@
 }
 
 /* -------------------------------------------------------
-   9. ANSWER FEEDBACK
+   10. ANSWER FEEDBACK
 ------------------------------------------------------- */
 
 .answer-feedback {
-    margin-top: 20px;
-    padding: 17px;
+    margin-top: 22px;
+    padding: 18px;
     background: var(--bg-secondary);
     border: 1px solid var(--border);
     border-radius: var(--radius-medium);
     animation: engine-enter 250ms ease both;
+}
+
+.answer-feedback:empty {
+    display: none;
 }
 
 .answer-feedback.correct {
@@ -411,17 +470,17 @@
 .feedback-message {
     color: var(--text-secondary);
     font-size: 13px;
-    line-height: 1.7;
+    line-height: 1.8;
 }
 
 /* -------------------------------------------------------
-   10. CELEBRATIONS AND STREAK FEEDBACK
+   11. MODERN CELEBRATIONS AND STREAKS
 ------------------------------------------------------- */
 
 .celebration,
 .streak-feedback {
     margin-top: 14px;
-    padding: 14px;
+    padding: 15px;
     text-align: center;
     background: var(--accent-soft);
     border: 1px solid rgba(185, 154, 255, 0.25);
@@ -441,14 +500,57 @@
     font-weight: 700;
 }
 
+.answer-celebration {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 17px;
+    background: var(--accent-soft);
+    border: 1px solid rgba(185, 154, 255, 0.3);
+    border-radius: var(--radius-medium);
+    animation: celebration-pop 350ms ease both;
+}
+
+.celebration-emoji {
+    flex: 0 0 auto;
+    font-size: 27px;
+}
+
+.celebration-copy {
+    min-width: 0;
+    color: var(--text-primary);
+    line-height: 1.7;
+}
+
+.celebration-copy strong {
+    display: block;
+    margin-bottom: 5px;
+    color: var(--accent-bright);
+    font-size: 15px;
+}
+
+.celebration-copy p {
+    margin: 5px 0 0;
+    color: var(--text-secondary);
+    font-size: 13px;
+}
+
+.streak-callout {
+    padding: 11px 13px;
+    color: var(--accent-bright) !important;
+    background: rgba(185, 154, 255, 0.1);
+    border-radius: var(--radius-small);
+    font-weight: 750;
+}
+
 @keyframes celebration-pop {
     0% {
         opacity: 0;
-        transform: scale(0.94);
+        transform: scale(0.96);
     }
 
     70% {
-        transform: scale(1.025);
+        transform: scale(1.02);
     }
 
     100% {
@@ -458,16 +560,19 @@
 }
 
 /* -------------------------------------------------------
-   11. EXPLANATION PANEL
+   12. EXPLANATION PANEL
 ------------------------------------------------------- */
 
 .explanation,
 .question-explanation {
-    margin-top: 18px;
     padding: 17px;
+    margin-top: 20px;
+    color: var(--text-secondary);
     background: var(--bg-secondary);
     border-left: 3px solid var(--accent);
     border-radius: 0 var(--radius-medium) var(--radius-medium) 0;
+    font-size: 13px;
+    line-height: 1.8;
 }
 
 .explanation h3,
@@ -487,22 +592,47 @@
 }
 
 /* -------------------------------------------------------
-   12. ACTION BUTTONS
+   13. STATUS MESSAGES
+------------------------------------------------------- */
+
+.warning-msg,
+.success-msg {
+    padding: 13px 15px;
+    border-left: 3px solid;
+    border-radius: 0 var(--radius-small) var(--radius-small) 0;
+    font-size: 13px;
+    line-height: 1.7;
+}
+
+.warning-msg {
+    color: var(--warning);
+    background: rgba(232, 183, 93, 0.09);
+    border-left-color: var(--warning);
+}
+
+.success-msg {
+    color: var(--success);
+    background: rgba(86, 201, 154, 0.09);
+    border-left-color: var(--success);
+}
+
+/* -------------------------------------------------------
+   14. ACTION BUTTONS
 ------------------------------------------------------- */
 
 .engine .button,
 .engine button.button {
     width: auto;
-    min-height: 42px;
-    padding: 11px 18px;
+    min-height: 44px;
+    padding: 12px 19px;
     margin: 0;
     border-radius: var(--radius-small);
     font-size: 13px;
-    font-weight: 700;
+    font-weight: 750;
     transition:
-        transform var(--transition-fast),
-        background var(--transition-fast),
-        border-color var(--transition-fast);
+        transform 180ms ease,
+        background 180ms ease,
+        border-color 180ms ease;
 }
 
 .engine .button:hover:not(:disabled) {
@@ -536,20 +666,62 @@
     flex-wrap: wrap;
     justify-content: space-between;
     gap: 12px;
-    margin-top: 22px;
+    margin-top: 24px;
+}
+
+#question-area #next-question,
+#question-area .finish-practice,
+#question-results button {
+    width: auto;
+    min-height: 46px;
+    padding: 12px 20px;
+    margin: 20px 10px 0 0;
+    color: #171321;
+    background: var(--accent);
+    border: 1px solid var(--accent);
+    border-radius: var(--radius-small);
+    font-size: 13px;
+    font-weight: 750;
+    transition: all 180ms ease;
+}
+
+#question-area #next-question:hover,
+#question-area .finish-practice:hover,
+#question-results button:hover {
+    background: var(--accent-bright);
+    transform: translateY(-1px);
+}
+
+#question-area #next-question[hidden],
+#question-area .finish-practice[hidden] {
+    display: none !important;
 }
 
 /* -------------------------------------------------------
-   13. RESULTS AREA
+   15. RESULTS SCREEN
 ------------------------------------------------------- */
 
 #question-results {
+    padding: clamp(20px, 4vw, 34px);
     margin-top: 28px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-large);
+    box-shadow: var(--shadow-medium);
     animation: engine-enter 350ms ease both;
 }
 
+#question-results > h2 {
+    margin-bottom: 18px;
+    color: var(--text-primary);
+}
+
 .results-hero {
-    padding: clamp(22px, 5vw, 36px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding: clamp(25px, 5vw, 40px) 18px;
     margin-bottom: 18px;
     text-align: center;
     background:
@@ -558,7 +730,7 @@
             var(--accent-soft),
             transparent 70%
         ),
-        var(--bg-card);
+        var(--bg-secondary);
     border: 1px solid var(--border);
     border-radius: var(--radius-large);
 }
@@ -572,26 +744,31 @@
 .results-hero p {
     color: var(--text-secondary);
     font-size: 14px;
-    line-height: 1.7;
+    line-height: 1.8;
+}
+
+.results-emoji {
+    font-size: 40px;
 }
 
 .results-headline {
     margin: 12px 0;
     color: var(--accent-bright);
-    font-size: clamp(17px, 3vw, 22px);
+    font-size: clamp(18px, 3vw, 23px);
     font-weight: 800;
+    text-align: center;
 }
 
 .results-stats {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
-    margin: 20px 0;
+    margin: 22px 0;
 }
 
 .result-stat {
     min-width: 0;
-    padding: 17px 12px;
+    padding: 19px 13px;
     text-align: center;
     background: var(--bg-secondary);
     border: 1px solid var(--border);
@@ -606,16 +783,26 @@
     font-weight: 800;
 }
 
-.result-stat span {
+.result-stat span,
+.result-stat-label {
+    display: block;
     color: var(--text-muted);
     font-size: 12px;
+}
+
+.result-stat-value {
+    display: block;
+    color: var(--accent-bright);
+    font-size: 23px;
+    font-weight: 800;
+    overflow-wrap: anywhere;
 }
 
 .streak-reset-note {
     margin-top: 12px;
     color: var(--text-muted);
     font-size: 12px;
-    line-height: 1.6;
+    line-height: 1.7;
 }
 
 .results-actions {
@@ -623,12 +810,8 @@
     flex-wrap: wrap;
     justify-content: center;
     gap: 12px;
-    margin-top: 22px;
+    margin-top: 24px;
 }
-
-/* -------------------------------------------------------
-   14. RESULTS DETAILS
-------------------------------------------------------- */
 
 .result-row {
     display: flex;
@@ -636,7 +819,7 @@
     justify-content: space-between;
     align-items: center;
     gap: 10px;
-    padding: 13px 0;
+    padding: 14px 0;
     border-bottom: 1px solid var(--border);
 }
 
@@ -654,8 +837,69 @@
     font-size: 14px;
 }
 
+#question-results > .warning-msg,
+#question-results > .success-msg {
+    margin-top: 15px;
+}
+
+#question-results > p {
+    line-height: 1.8;
+}
+
 /* -------------------------------------------------------
-   15. GAMER MODES
+   16. ACTIVE PRACTICE WORKSPACE
+   JavaScript must toggle .session-active on .engine.
+------------------------------------------------------- */
+
+/* Hide setup panels only while a question session is active. */
+
+.engine.session-active #practice-setup {
+    display: none !important;
+}
+
+/* Expand the practice workspace. */
+
+.engine.session-active {
+    width: min(100% - 32px, 1240px);
+    max-width: 1240px;
+    margin: 16px auto 40px;
+}
+
+.engine.session-active #question-area.question-card-live {
+    min-height: min(720px, calc(100vh - 48px));
+    margin: 0 auto;
+    padding: clamp(24px, 5vw, 54px);
+    border-color: var(--border-strong);
+}
+
+/* Give the active question more breathing room. */
+
+.engine.session-active .question-text {
+    max-width: 1050px;
+    margin-bottom: 34px;
+    font-size: clamp(21px, 3vw, 29px);
+    line-height: 1.8;
+}
+
+.engine.session-active .question-options {
+    max-width: 1050px;
+    gap: 14px;
+}
+
+.engine.session-active .question-options .answer-option {
+    min-height: 60px;
+    padding: 17px 19px;
+    font-size: 15px;
+}
+
+/* Keep results visually separate. */
+
+.engine.session-active #question-results {
+    margin-top: 22px;
+}
+
+/* -------------------------------------------------------
+   17. GAMER MODES
 ------------------------------------------------------- */
 
 #gamer-modes {
@@ -663,7 +907,7 @@
 }
 
 #duel-area {
-    padding: clamp(16px, 4vw, 28px);
+    padding: clamp(18px, 4vw, 30px);
     margin-top: 25px;
     background: var(--bg-card);
     border: 1px solid var(--border);
@@ -682,27 +926,27 @@
 #duel-question {
     margin: 22px 0;
     color: var(--text-primary);
-    font-size: clamp(17px, 3vw, 21px);
+    font-size: clamp(17px, 3vw, 22px);
     font-weight: 650;
-    line-height: 1.7;
+    line-height: 1.8;
 }
 
 #duel-options {
     display: grid;
-    gap: 11px;
+    gap: 12px;
 }
 
 #duel-options .duel-option {
     display: block;
     width: 100%;
-    padding: 14px 15px;
+    padding: 15px;
     margin: 0;
     color: var(--text-primary);
     text-align: left;
     background: var(--bg-secondary);
     border: 1px solid var(--border);
     border-radius: var(--radius-medium);
-    transition: all var(--transition-fast);
+    transition: all 180ms ease;
 }
 
 #duel-options .duel-option:hover:not(:disabled) {
@@ -729,7 +973,7 @@
     margin-top: 18px;
     color: var(--text-secondary);
     font-size: 13px;
-    line-height: 1.7;
+    line-height: 1.8;
 }
 
 #duel-next,
@@ -751,7 +995,7 @@
 }
 
 /* -------------------------------------------------------
-   16. ACCESSIBILITY
+   18. ACCESSIBILITY
 ------------------------------------------------------- */
 
 .engine button:focus-visible,
@@ -775,13 +1019,13 @@
 }
 
 /* -------------------------------------------------------
-   17. RESPONSIVE DESIGN
+   19. RESPONSIVE DESIGN
 ------------------------------------------------------- */
 
 @media (max-width: 650px) {
     .engine {
-        width: min(100% - 20px, 1000px);
-        margin-top: 20px;
+        width: min(100% - 20px, 1120px);
+        margin-top: 18px;
     }
 
     .engine .panel {
@@ -798,23 +1042,29 @@
     }
 
     .streak-icon {
-        font-size: 21px;
+        font-size: 20px;
     }
 
     .streak-label {
         font-size: 10px;
     }
 
+    #question-area.question-card-live {
+        padding: 18px;
+    }
+
     .question-header {
-        padding: 13px 15px;
+        padding: 12px 0;
     }
 
-    .question-content {
-        padding: 17px;
+    .question-text {
+        font-size: 19px;
+        line-height: 1.75;
     }
 
-    .answer-option {
-        padding: 13px;
+    .question-options .answer-option {
+        min-height: 52px;
+        padding: 14px;
     }
 
     .results-stats {
@@ -843,6 +1093,39 @@
 
     .results-actions .button {
         width: 100%;
+    }
+
+    .engine.session-active {
+        width: calc(100% - 16px);
+        margin: 8px auto 24px;
+    }
+
+    .engine.session-active #question-area.question-card-live {
+        min-height: calc(100vh - 24px);
+        padding: 18px;
+    }
+
+    .engine.session-active .question-text {
+        font-size: 20px;
+    }
+
+    .engine.session-active .question-options .answer-option {
+        min-height: 54px;
+        padding: 14px;
+        font-size: 14px;
+    }
+
+    #question-area #next-question,
+    #question-area .finish-practice,
+    #question-results button {
+        width: 100%;
+        margin: 12px 0 0;
+    }
+
+    #duel-next,
+    #duel-exit {
+        width: 100%;
+        margin: 10px 0 0;
     }
 }
 
@@ -874,7 +1157,7 @@
 }
 
 /* -------------------------------------------------------
-   18. ENTRY ANIMATION
+   20. ENTRY ANIMATION
 ------------------------------------------------------- */
 
 @keyframes engine-enter {
@@ -888,310 +1171,3 @@
         transform: translateY(0);
     }
 }
-
-
-/*
-=========================================================
- HYSTERIA'S CURE — QUESTION ENGINE
- JavaScript compatibility and visual refinements
-=========================================================
-*/
-
-/* Question container */
-
-#question-area.question-card-live {
-    padding: clamp(18px, 4vw, 30px);
-    background: var(--bg-card);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-large);
-    box-shadow: var(--shadow-medium);
-    animation: engine-enter 300ms ease both;
-}
-
-/* Progress indicator — actual JavaScript class names */
-
-.question-progress-wrap {
-    margin-bottom: 24px;
-}
-
-.question-progress-meta {
-    display: flex;
-    justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 9px;
-    color: var(--text-muted);
-    font-size: 12px;
-    font-weight: 700;
-}
-
-.question-progress-track {
-    width: 100%;
-    height: 8px;
-    overflow: hidden;
-    background: var(--bg-elevated);
-    border-radius: var(--radius-full);
-}
-
-.question-progress-fill {
-    height: 100%;
-    background: var(--accent);
-    border-radius: inherit;
-    transition: width 350ms ease;
-}
-
-/* Question metadata */
-
-.question-header {
-    padding: 13px 0;
-    margin-bottom: 20px;
-    background: transparent;
-    border-bottom: 1px solid var(--border);
-}
-
-.question-header p {
-    margin: 3px 0;
-}
-
-.question-eyebrow {
-    margin-bottom: 10px;
-    color: var(--accent-bright);
-    font-size: 11px;
-    font-weight: 800;
-    letter-spacing: 1.5px;
-}
-
-.question-text {
-    margin-bottom: 24px;
-}
-
-/* Actual answer options container */
-
-.question-options {
-    display: grid;
-    gap: 12px;
-    margin-top: 18px;
-}
-
-.question-options .answer-option {
-    width: 100%;
-    min-height: 52px;
-    justify-content: flex-start;
-    padding: 15px 17px;
-    margin: 0;
-    text-align: left;
-    white-space: normal;
-    line-height: 1.6;
-}
-
-.question-options .answer-option.correct-answer {
-    color: var(--success);
-    background: rgba(86, 201, 154, 0.12);
-    border-color: var(--success);
-}
-
-.question-options .answer-option.incorrect-answer {
-    color: var(--danger);
-    background: rgba(240, 120, 134, 0.12);
-    border-color: var(--danger);
-}
-
-/* Feedback */
-
-#answer-feedback {
-    margin-top: 20px;
-}
-
-.answer-feedback:empty {
-    display: none;
-}
-
-.answer-celebration {
-    display: flex;
-    align-items: flex-start;
-    gap: 14px;
-    padding: 17px;
-    background: var(--accent-soft);
-    border: 1px solid rgba(185, 154, 255, 0.3);
-    border-radius: var(--radius-medium);
-    animation: celebration-pop 350ms ease both;
-}
-
-.celebration-emoji {
-    flex: 0 0 auto;
-    font-size: 30px;
-}
-
-.celebration-copy {
-    min-width: 0;
-    color: var(--text-primary);
-    line-height: 1.65;
-}
-
-.celebration-copy strong {
-    display: block;
-    margin-bottom: 5px;
-    color: var(--accent-bright);
-    font-size: 15px;
-}
-
-.celebration-copy p {
-    margin: 5px 0 0;
-    color: var(--text-secondary);
-    font-size: 13px;
-}
-
-.streak-callout {
-    padding: 10px 12px;
-    color: var(--accent-bright) !important;
-    background: rgba(185, 154, 255, 0.1);
-    border-radius: var(--radius-small);
-    font-weight: 750;
-}
-
-.question-explanation {
-    padding: 15px 16px;
-    color: var(--text-secondary);
-    background: var(--bg-secondary);
-    border-left: 3px solid var(--accent);
-    border-radius: 0 var(--radius-medium) var(--radius-medium) 0;
-    font-size: 13px;
-    line-height: 1.8;
-}
-
-/* Feedback messages */
-
-.warning-msg {
-    padding: 12px 14px;
-    color: var(--warning);
-    background: rgba(232, 183, 93, 0.09);
-    border-left: 3px solid var(--warning);
-    border-radius: 0 var(--radius-small) var(--radius-small) 0;
-    font-size: 13px;
-    line-height: 1.7;
-}
-
-.success-msg {
-    padding: 12px 14px;
-    color: var(--success);
-    background: rgba(86, 201, 154, 0.09);
-    border-left: 3px solid var(--success);
-    border-radius: 0 var(--radius-small) var(--radius-small) 0;
-    font-size: 13px;
-    line-height: 1.7;
-}
-
-/* Actual question engine buttons */
-
-#question-area #next-question,
-#question-area .finish-practice,
-#question-results button {
-    width: auto;
-    min-height: 44px;
-    padding: 12px 19px;
-    margin: 18px 10px 0 0;
-    color: #171321;
-    background: var(--accent);
-    border: 1px solid var(--accent);
-    border-radius: var(--radius-small);
-    font-size: 13px;
-    font-weight: 750;
-    transition: all var(--transition-fast);
-}
-
-#question-area #next-question:hover,
-#question-area .finish-practice:hover,
-#question-results button:hover {
-    background: var(--accent-bright);
-    transform: translateY(-1px);
-}
-
-#question-area #next-question[hidden],
-#question-area .finish-practice[hidden] {
-    display: none !important;
-}
-
-/* Results screen */
-
-#question-results {
-    padding: clamp(18px, 4vw, 28px);
-    background: var(--bg-card);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-large);
-    box-shadow: var(--shadow-medium);
-}
-
-#question-results > h2 {
-    margin-bottom: 18px;
-    color: var(--text-primary);
-}
-
-.results-hero {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 10px;
-    padding: 25px 15px;
-}
-
-.results-emoji {
-    font-size: 42px;
-}
-
-.results-headline {
-    text-align: center;
-}
-
-.result-stat-label {
-    display: block;
-    margin-bottom: 7px;
-    color: var(--text-muted);
-    font-size: 12px;
-}
-
-.result-stat-value {
-    display: block;
-    color: var(--accent-bright);
-    font-size: 23px;
-    font-weight: 800;
-    overflow-wrap: anywhere;
-}
-
-#question-results > .warning-msg,
-#question-results > .success-msg {
-    margin-top: 15px;
-}
-
-#question-results > p {
-    line-height: 1.7;
-}
-
-/* Mobile refinements */
-
-@media (max-width: 600px) {
-    #question-area.question-card-live {
-        padding: 16px;
-    }
-
-    .question-options .answer-option {
-        min-height: 48px;
-        padding: 13px;
-    }
-
-    .answer-celebration {
-        gap: 10px;
-        padding: 13px;
-    }
-
-    .celebration-emoji {
-        font-size: 25px;
-    }
-
-    #question-area #next-question,
-    #question-area .finish-practice,
-    #question-results button {
-        width: 100%;
-        margin: 12px 0 0;
-    }
-}
-
-
