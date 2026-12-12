@@ -49,6 +49,46 @@
         <a class="primary-button" href="question-bank.html">Open Question Bank</a>
       </section>
     </div>
+    <script>
+(function () {
+  const message = document.getElementById("page-message");
+
+  function report(title, detail) {
+    const output = title + ": " + String(detail || "Unknown error");
+
+    console.error("[HAI Studio Diagnostic]", output);
+
+    if (message) {
+      message.hidden = false;
+      message.textContent = output;
+      message.style.color = "#ff7777";
+    }
+  }
+
+  window.addEventListener("error", function (event) {
+    report(
+      "JavaScript loading error",
+      event.message || event.filename || "Unknown script error"
+    );
+  }, true);
+
+  window.addEventListener("unhandledrejection", function (event) {
+    report(
+      "Authentication or module error",
+      event.reason?.message || event.reason
+    );
+  });
+
+  setTimeout(function () {
+    if (message && message.textContent.includes("Verifying")) {
+      report(
+        "Diagnostic timeout",
+        "The authentication callback has not completed after 12 seconds. Check the JavaScript module and Firebase imports."
+      );
+    }
+  }, 12000);
+})();
+    </script>
   </main><script type="module" src="js/hai-studio.js?v=20261212-jamb-02"></script>
   <script type="module" src="js/faction-theme.js"></script>
 </body>
