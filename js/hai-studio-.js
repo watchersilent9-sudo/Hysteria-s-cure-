@@ -62,7 +62,17 @@ const el = {
 };
 
 
-const missing = Object.entries(el).filter(([, node]) => !node);
+/* Older cached HTML may not yet contain the JAMB mode selector.
+   In that case, preserve the original textbook workflow. */
+
+function getGenerationMode() {
+  return el.mode?.value === "jamb" ? "jamb" : "textbook";
+}
+
+
+const missing = Object.entries(el).filter(
+  ([name, node]) => name !== "mode" && !node
+);
 
 if (missing.length) {
   throw new Error(
@@ -182,9 +192,13 @@ function isAdmin() {
 function updateGenerateButton() {
   const count = Number(el.count.value);
   const difficulty = Number(el.difficulty.value);
-  const mode = el.mode.value;
+  const mode = getGenerationMode();
+
   const maxCount = mode === "jamb" ? 20 : 100;
-  const subjectAllowed = mode !== "jamb" || el.subject.value.trim().toLowerCase() === "biology";
+
+  const subjectAllowed =
+    mode !== "jamb" ||
+    el.subject.value.trim().toLowerCase() === "biology";
 
   const ready =
     isAdmin() &&
@@ -755,18 +769,35 @@ el.refresh.addEventListener(
   loadMaterials
 );
 
-el.mode.addEventListener("change", () => {
-  const jambMode = el.mode.value === "jamb";
-  el.count.max = jambMode ? "20" : "100";
-  if (jambMode && Number(el.count.value) > 20) el.count.value = "20";
-  if (jambMode) {
-    el.subject.value = "Biology";
-    setMessage(el.generationStatus, "JAMB prototype selected. Biology is currently supported; select a published textbook for factual grounding.");
-  } else {
-    setMessage(el.generationStatus, "Textbook generation selected.");
-  }
-  updateGenerateButton();
-});
+
+if (el.mode) {
+  el.mode.addEventListener("change", () => {
+    const jambMode = getGenerationMode() === "jamb";
+
+    el.count.max = jambMode ? "20" : "100";
+
+    if (jambMode && Number(el.count.value) > 20) {
+      el.count.value = "20";
+    }
+
+    if (jambMode) {
+      el.subject.value = "Biology";
+
+      setMessage(
+        el.generationStatus,
+        "JAMB prototype selected. Biology is currently supported; select a published textbook for factual grounding."
+      );
+
+    } else {
+      setMessage(
+        el.generationStatus,
+        "Textbook generation selected."
+      );
+    }
+
+    updateGenerateButton();
+  });
+}
 
 
 /* =========================================================
@@ -774,7 +805,6 @@ el.mode.addEventListener("change", () => {
 ========================================================= */
 
 [
-  el.mode,
   el.material,
   el.subject,
   el.topic,
@@ -858,7 +888,7 @@ el.generate.addEventListener(
     el.review.hidden = true;
 
     const meta = {
-      generationMode: el.mode.value,
+      generationMode: getGenerationMode(),
       materialId: el.material.value,
 
       subject: el.subject.value.trim(),
@@ -884,7 +914,7 @@ el.generate.addEventListener(
         );
       }
 
-      /* Retrieve textbook extraction */
+      /* Retrieve extracted textbook content */
 
       setMessage(
         el.generationStatus,
@@ -913,6 +943,7 @@ el.generate.addEventListener(
       );
 
       const jambMode = meta.generationMode === "jamb";
+
       const endpoint = jambMode
         ? `${HAI_API_URL}/jamb/generate`
         : `${HAI_API_URL}/textbooks/generate`;
@@ -949,7 +980,9 @@ el.generate.addEventListener(
           },
           body: JSON.stringify(requestBody)
         },
-        jambMode ? "HAI JAMB generation API" : "HAI textbook generation API"
+        jambMode
+          ? "HAI JAMB generation API"
+          : "HAI textbook generation API"
       );
 
       /* Validate returned questions */
