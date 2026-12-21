@@ -7,7 +7,6 @@ import {
 
 import {
     ref,
-    get,
     push,
     set
 } from "https://www.gstatic.com/firebasejs/13.0.0/firebase-database.js";
@@ -37,12 +36,15 @@ const elements = {
     matchAnswers: document.getElementById("match-answers"),
     rightsConfirmed: document.getElementById("rights-confirmed"),
     reviewList: document.getElementById("review-list"),
-    submitReviewed: document.getElementById("submit-reviewed")
+    submitReviewed: document.getElementById("submit-reviewed"),
+    answerPagesContainer: document.getElementById("answer-pages-container"),
+    answerPagesList: document.getElementById("answer-pages-list")
 };
 
 let currentUser = null;
 let extractedQuestions = [];
 let answerKey = {};
+let answerPDFPages = [];
 let pdfDerived = false;
 let syntheticMode = false;
 
@@ -65,6 +67,7 @@ onAuthStateChanged(auth, user => {
         elements.extract.disabled = true;
         elements.addSynthetic.disabled = true;
         elements.submitReviewed.disabled = true;
+        elements.matchAnswers.disabled = true;
 
         showStatus("Access denied. Administrator login required.");
         return;
@@ -72,6 +75,7 @@ onAuthStateChanged(auth, user => {
 
     elements.extract.disabled = false;
     elements.addSynthetic.disabled = false;
+    elements.matchAnswers.disabled = false;
 
     showStatus("Administrator verified. Ready to import questions.");
 });
@@ -93,7 +97,11 @@ async function extractPDFText(file) {
 
     const lines = [];
 
-    for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+    for (
+        let pageNumber = 1;
+        pageNumber <= pdf.numPages;
+        pageNumber++
+    ) {
         const page = await pdf.getPage(pageNumber);
         const content = await page.getTextContent();
 
@@ -123,7 +131,10 @@ async function extractPDFText(file) {
         }
     }
 
-    return lines;
+    return {
+        lines,
+        pageCount: pdf.numPages
+    };
 }
 
 // --------------------------------------------------
@@ -211,6 +222,7 @@ function renderQuestions() {
 
     if (!extractedQuestions.length) {
         elements.reviewList.textContent = "No questions found.";
+        updateSubmitButton();
         return;
     }
 
@@ -230,6 +242,7 @@ function renderQuestions() {
 
         questionInput.addEventListener("change", () => {
             question.question = questionInput.value;
+            updateSubmitButton();
         });
 
         card.appendChild(questionInput);
@@ -240,10 +253,12 @@ function renderQuestions() {
             input.className = "option-input";
             input.type = "text";
             input.value = option;
-            input.placeholder = `Option ${String.fromCharCode(65 + optionIndex)}`;
+            input.placeholder =
+                `Option ${String.fromCharCode(65 + optionIndex)}`;
 
             input.addEventListener("change", () => {
                 question.options[optionIndex] = input.value;
+                updateSubmitButton();
             });
 
             card.appendChild(input);
@@ -253,21 +268,9 @@ function renderQuestions() {
         metadata.className = "question-meta";
 
         const fields = [
-            {
-                label: "Year",
-                key: "year",
-                type: "text"
-            },
-            {
-                label: "Topic",
-                key: "topic",
-                type: "text"
-            },
-            {
-                label: "Explanation",
-                key: "explanation",
-                type: "text"
-            }
+            { label: "Year", key: "year" },
+            { label: "Topic", key: "topic" },
+            { label: "Explanation", key: "explanation" }
         ];
 
         fields.forEach(field => {
@@ -276,11 +279,12 @@ function renderQuestions() {
             const input = document.createElement("input");
 
             label.textContent = field.label;
-            input.type = field.type;
+            input.type = "text";
             input.value = question[field.key] || "";
 
             input.addEventListener("change", () => {
                 question[field.key] = input.value;
+                updateSubmitButton();
             });
 
             wrapper.append(label, input);
@@ -294,7 +298,7 @@ function renderQuestions() {
         answerLabel.textContent = "Correct answer";
 
         answerSelect.innerHTML = `
-            <option value="">Select answer</option>
+            <option value="">Unanswered</option>
             <option value="0">A</option>
             <option value="1">B</option>
             <option value="2">C</option>
@@ -302,7 +306,8 @@ function renderQuestions() {
         `;
 
         answerSelect.value =
-            question.answerIndex === null
+            question.answerIndex === null ||
+            question.answerIndex === undefined
                 ? ""
                 : String(question.answerIndex);
 
@@ -311,10 +316,21 @@ function renderQuestions() {
                 answerSelect.value === ""
                     ? null
                     : Number(answerSelect.value);
+
+            updateSubmitButton();
         });
 
         answerWrapper.append(answerLabel, answerSelect);
         metadata.appendChild(answerWrapper);
+
+        const answerStatus = document.createElement("p");
+
+        answerStatus.textContent =
+            question.answerIndex === null
+                ? "Answer status: Unanswered"
+                : "Answer status: Answer provided — verify manually.";
+
+        metadata.appendChild(answerStatus);
 
         card.appendChild(metadata);
         elements.reviewList.appendChild(card);
@@ -328,27 +344,32 @@ function renderQuestions() {
 // --------------------------------------------------
 
 function validateRecord(question) {
-    if (!question.question.trim()) {
+    if (
+        typeof question.question !== "string" ||
+        !question.question.trim()
+    ) {
         return "Question text is missing.";
     }
 
     if (
+        !Array.isArray(question.options) ||
         question.options.length !== 4 ||
-        question.options.some(option => !option.trim())
+        question.options.some(
+            option => !String(option || "").trim()
+        )
     ) {
         return "All four options must be completed.";
     }
 
     if (
-        !Number.isInteger(question.answerIndex) ||
-        question.answerIndex < 0 ||
-        question.answerIndex > 3
+        question.answerIndex != null &&
+        (
+            !Number.isInteger(question.answerIndex) ||
+            question.answerIndex < 0 ||
+            question.answerIndex > 3
+        )
     ) {
-        return "Select a valid correct answer.";
-    }
-
-    if (!question.explanation.trim()) {
-        return "An explanation is required.";
+        return "The selected answer is invalid.";
     }
 
     if (
@@ -409,14 +430,21 @@ elements.extract.addEventListener("click", async () => {
         elements.extract.disabled = true;
         showStatus("Extracting PDF text. Please wait...");
 
-        const lines = await extractPDFText(file);
+        const result = await extractPDFText(file);
 
-        extractedQuestions = parseQuestions(lines);
+        extractedQuestions = parseQuestions(result.lines);
 
         extractedQuestions.forEach(question => {
             question.subject = elements.subject.value;
             question.difficulty = 3;
         });
+
+        answerKey = {};
+        answerPDFPages = [];
+
+        if (elements.answerPagesContainer) {
+            elements.answerPagesContainer.style.display = "none";
+        }
 
         pdfDerived = true;
         syntheticMode = false;
@@ -426,7 +454,7 @@ elements.extract.addEventListener("click", async () => {
 
         showStatus(
             `Extraction complete.\n` +
-            `Pages processed: ${new Set(lines.map(line => line.page)).size}\n` +
+            `Pages processed: ${result.pageCount}\n` +
             `Questions detected: ${extractedQuestions.length}\n\n` +
             `Please review every question manually.`
         );
@@ -450,7 +478,8 @@ elements.addSynthetic.addEventListener("click", () => {
             number: 1,
             year: "TEST",
             subject: "Biology",
-            question: "Which organelle is primarily responsible for photosynthesis?",
+            question:
+                "Which organelle is primarily responsible for photosynthesis?",
             options: [
                 "Mitochondrion",
                 "Chloroplast",
@@ -458,7 +487,8 @@ elements.addSynthetic.addEventListener("click", () => {
                 "Nucleus"
             ],
             answerIndex: 1,
-            explanation: "Chloroplasts contain chlorophyll and are the main sites of photosynthesis.",
+            explanation:
+                "Chloroplasts contain chlorophyll and are the main sites of photosynthesis.",
             topic: "Cell Biology",
             difficulty: 3,
             sourcePages: [],
@@ -468,7 +498,8 @@ elements.addSynthetic.addEventListener("click", () => {
             number: 2,
             year: "TEST",
             subject: "Biology",
-            question: "Which blood cells are primarily responsible for defending the body against infection?",
+            question:
+                "Which blood cells are primarily responsible for defending the body against infection?",
             options: [
                 "Red blood cells",
                 "Platelets",
@@ -476,7 +507,8 @@ elements.addSynthetic.addEventListener("click", () => {
                 "Plasma"
             ],
             answerIndex: 2,
-            explanation: "White blood cells are involved in the body's immune defence.",
+            explanation:
+                "White blood cells are involved in the body's immune defence.",
             topic: "Transport System",
             difficulty: 3,
             sourcePages: [],
@@ -484,31 +516,127 @@ elements.addSynthetic.addEventListener("click", () => {
         }
     ];
 
+    answerKey = {};
+    answerPDFPages = [];
+
     pdfDerived = false;
     syntheticMode = true;
 
+    if (elements.answerPagesContainer) {
+        elements.answerPagesContainer.style.display = "none";
+    }
+
+    checkDuplicates();
     renderQuestions();
+
     showStatus("Two synthetic test questions have been loaded.");
 });
 
 // --------------------------------------------------
-// ANSWER KEY MATCHING
+// ANSWER PDF PAGE ASSIGNMENT
 // --------------------------------------------------
 
-function parseAnswerKey(text) {
+function renderAnswerPages() {
+    if (
+        !elements.answerPagesContainer ||
+        !elements.answerPagesList
+    ) {
+        showStatus("Answer-page assignment elements are missing from the HTML.");
+        return;
+    }
+
+    elements.answerPagesList.innerHTML = "";
+
+    answerPDFPages.forEach(page => {
+        const wrapper = document.createElement("div");
+        wrapper.className = "question-card";
+
+        const heading = document.createElement("h4");
+        heading.textContent = `Answer PDF — Page ${page.page}`;
+
+        const label = document.createElement("label");
+        label.textContent =
+            "Examination year beginning on this page (leave blank if continuing):";
+
+        const input = document.createElement("input");
+        input.type = "number";
+        input.min = "1900";
+        input.max = "2099";
+        input.placeholder = "e.g. 2023";
+        input.value = page.year || "";
+
+        input.addEventListener("change", () => {
+            const value = input.value.trim();
+
+            if (
+                value &&
+                (!/^\d{4}$/.test(value) ||
+                 Number(value) < 1900 ||
+                 Number(value) > 2099)
+            ) {
+                showStatus("Enter a valid four-digit examination year.");
+                input.value = page.year || "";
+                return;
+            }
+
+            page.year = value;
+        });
+
+        const preview = document.createElement("p");
+        preview.textContent = page.lines
+            .map(line => line.text)
+            .join(" ")
+            .slice(0, 350);
+
+        wrapper.append(heading, label, input, preview);
+        elements.answerPagesList.appendChild(wrapper);
+    });
+
+    elements.answerPagesContainer.style.display = "block";
+}
+
+// --------------------------------------------------
+// ANSWER KEY PARSING
+// --------------------------------------------------
+
+function parseAnswerKeyPages(pages) {
     const result = {};
 
-    const pattern = /(\d{1,3})\s*[-.):]?\s*([A-D])/gi;
+    let activeYear = "";
 
-    let match;
+    for (const page of pages) {
+        if (page.year) {
+            activeYear = page.year;
+        }
 
-    while ((match = pattern.exec(text)) !== null) {
-        result[Number(match[1])] =
-            match[2].toUpperCase().charCodeAt(0) - 65;
+        if (!activeYear) continue;
+
+        for (const line of page.lines) {
+            const text = line.text.trim();
+
+            const pattern =
+                /(?:^|\s)(\d{1,3})\s*[-.):]?\s*([A-D])(?=\s|$)/gi;
+
+            let match;
+
+            while ((match = pattern.exec(text)) !== null) {
+                const number = Number(match[1]);
+                const answer =
+                    match[2].toUpperCase().charCodeAt(0) - 65;
+
+                const key = `${activeYear}:${number}`;
+
+                result[key] = answer;
+            }
+        }
     }
 
     return result;
 }
+
+// --------------------------------------------------
+// ANSWER PDF MATCHING
+// --------------------------------------------------
 
 elements.matchAnswers.addEventListener("click", async () => {
     try {
@@ -519,46 +647,84 @@ elements.matchAnswers.addEventListener("click", async () => {
             return;
         }
 
-        showStatus("Reading answer key...");
+        showStatus("Reading answer PDF...");
 
-        const lines = await extractPDFText(file);
-        answerKey = parseAnswerKey(
-            lines.map(line => line.text).join("\n")
-        );
+        const result = await extractPDFText(file);
 
-        let matched = 0;
+        answerPDFPages = [];
 
-        extractedQuestions.forEach(question => {
-            const answer = answerKey[question.number];
+        for (let page = 1; page <= result.pageCount; page++) {
+            answerPDFPages.push({
+                page,
+                year: "",
+                lines: result.lines.filter(line => line.page === page)
+            });
+        }
 
-            if (answer !== undefined) {
-                question.answerIndex = answer;
-                matched++;
-            }
-        });
+        renderAnswerPages();
 
-        renderQuestions();
+        answerKey = {};
 
         showStatus(
-            `Answer matching complete.\n` +
-            `Possible matches: ${matched}\n` +
-            `Please verify every answer manually.`
+            `Answer PDF processed: ${result.pageCount} pages.\n` +
+            `Assign the examination year on the page where each new year's answers begin.\n` +
+            `The year will carry forward to following pages.`
         );
 
     } catch (error) {
         console.error(error);
-        showStatus("Answer matching failed: " + error.message);
+        showStatus("Answer PDF processing failed: " + error.message);
     }
 });
+
+// --------------------------------------------------
+// APPLY ANSWERS
+// --------------------------------------------------
+
+function applyAnswerMatches() {
+    answerKey = parseAnswerKeyPages(answerPDFPages);
+
+    let matched = 0;
+    let unmatched = 0;
+
+    extractedQuestions.forEach(question => {
+        const year = String(question.year || "").trim();
+
+        if (!year || !question.number) {
+            unmatched++;
+            return;
+        }
+
+        const key = `${year}:${question.number}`;
+        const answer = answerKey[key];
+
+        if (answer !== undefined) {
+            question.answerIndex = answer;
+            matched++;
+        } else {
+            unmatched++;
+        }
+    });
+
+    renderQuestions();
+
+    showStatus(
+        `Answer matching complete.\n` +
+        `Matched: ${matched}\n` +
+        `Unmatched: ${unmatched}\n\n` +
+        `Every matched answer must still be checked manually.`
+    );
+}
 
 // --------------------------------------------------
 // SUBMISSION BUTTON STATE
 // --------------------------------------------------
 
 function updateSubmitButton() {
-    const allValid = extractedQuestions.length > 0 &&
-        extractedQuestions.every(question =>
-            validateRecord(question) === null
+    const allValid =
+        extractedQuestions.length > 0 &&
+        extractedQuestions.every(
+            question => validateRecord(question) === null
         );
 
     elements.submitReviewed.disabled =
@@ -583,23 +749,35 @@ elements.submitReviewed.addEventListener("click", async () => {
             throw new Error("Administrator access required.");
         }
 
-        if (pdfDerived && !elements.rightsConfirmed.checked) {
-            throw new Error("Confirm that you have permission to submit these questions.");
+        if (
+            pdfDerived &&
+            !elements.rightsConfirmed.checked
+        ) {
+            throw new Error(
+                "Confirm that you have permission to submit these questions."
+            );
         }
 
         if (!extractedQuestions.length) {
             throw new Error("There are no questions to submit.");
         }
 
-        for (let index = 0; index < extractedQuestions.length; index++) {
+        for (
+            let index = 0;
+            index < extractedQuestions.length;
+            index++
+        ) {
             const error = validateRecord(extractedQuestions[index]);
 
             if (error) {
-                throw new Error(`Question ${index + 1}: ${error}`);
+                throw new Error(
+                    `Question ${index + 1}: ${error}`
+                );
             }
         }
 
         elements.submitReviewed.disabled = true;
+
         showStatus("Submitting questions to the review queue...");
 
         const queueRef = ref(database, "pendingQuestions");
@@ -609,20 +787,55 @@ elements.submitReviewed.addEventListener("click", async () => {
         for (const question of extractedQuestions) {
             const newQuestionRef = push(queueRef);
 
+            const explanation =
+                (question.explanation || "").trim();
+
+            const hasAnswer =
+                question.answerIndex !== null &&
+                question.answerIndex !== undefined;
+
             const record = {
-                subject: question.subject || elements.subject.value || "Biology",
-                topic: question.topic,
+                subject:
+                    question.subject ||
+                    elements.subject.value ||
+                    "Biology",
+
+                topic: question.topic || "",
+
                 question: question.question.trim(),
-                options: question.options.map(option => option.trim()),
-                answerIndex: question.answerIndex,
+
+                options: question.options.map(
+                    option => option.trim()
+                ),
+
+                answerIndex: hasAnswer
+                    ? question.answerIndex
+                    : null,
+
+                answerStatus: hasAnswer
+                    ? "provided"
+                    : "unanswered",
+
                 difficulty: question.difficulty || 3,
-                explanation: question.explanation.trim(),
+
+                explanation,
+
+                explanationStatus: explanation
+                    ? "provided"
+                    : "missing",
+
                 year: question.year || "",
+
                 sourcePages: question.sourcePages || [],
+
                 verified: false,
+
                 reviewStatus: "pending_review",
+
                 importedAt: Date.now(),
+
                 importedBy: currentUser.uid,
+
                 sourceType: syntheticMode
                     ? "synthetic_test"
                     : "pdf_import"
@@ -638,13 +851,27 @@ elements.submitReviewed.addEventListener("click", async () => {
         );
 
         extractedQuestions = [];
-        renderQuestions();
+        answerKey = {};
+        answerPDFPages = [];
+
+        elements.reviewList.innerHTML = "";
+
+        if (elements.answerPagesContainer) {
+            elements.answerPagesContainer.style.display = "none";
+        }
 
     } catch (error) {
         console.error(error);
+
         showStatus("Submission failed: " + error.message);
 
     } finally {
         updateSubmitButton();
     }
 });
+
+// --------------------------------------------------
+// FINAL INITIALIZATION
+// --------------------------------------------------
+
+updateSubmitButton();
