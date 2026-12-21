@@ -246,7 +246,30 @@ function renderQuestions() {
         });
 
         card.appendChild(questionInput);
+        // Question image attachment
+const imageLabel = document.createElement("label");
+imageLabel.textContent = "Question image or diagram (optional)";
 
+const imageInput = document.createElement("input");
+imageInput.type = "file";
+imageInput.accept = "image/jpeg,image/png,image/webp,image/gif";
+
+imageInput.addEventListener("change", () => {
+    const file = imageInput.files[0];
+
+    if (!file) return;
+
+    if (file.size > 5 * 1024 * 1024) {
+        showStatus("Image must not exceed 5 MB.");
+        imageInput.value = "";
+        return;
+    }
+
+    question.imageFile = file;
+    showStatus(`Image selected for question ${question.number}.`);
+});
+
+card.append(imageLabel, imageInput);
         question.options.forEach((option, optionIndex) => {
             const input = document.createElement("input");
 
