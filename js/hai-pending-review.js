@@ -2,8 +2,9 @@
 /* HAI Final Approval Queue
    - Separates new and older pending submissions.
    - Allows searching and editing.
+   - Displays private Supabase question images.
    - Preserves approval, publishing and rejection workflows.
-   - Allows the administrator to clear the pendingQuestions collection.
+   - Allows the administrator to clear pendingQuestions.
 */
 
 import { auth, database } from "./firebase-client.js";
@@ -20,16 +21,21 @@ import {
   remove
 } from "https://www.gstatic.com/firebasejs/13.0.0/firebase-database.js";
 
-
 const ADMIN_UID = "RtaLjBtKSUgRnWB7ag06CLRCStM2";
 const NEW_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+const SUPABASE_FUNCTION_URL =
+  "https://iltnklpuyifvnojiqrkh.supabase.co/functions/v1/manage-question-assets";
+
+const SUPABASE_PUBLISHABLE_KEY =
+  "sb_publishable_wMSMx1WpGWn7Tk0zBUDAhg_Jlj8RWDO";
 
 let admin = null;
 let queue = {};
 let stop = null;
 
 const busyIds = new Set();
-
+const signedUrlCache = new Map();
 
 /* -----------------------------
    Helpers
@@ -46,6 +52,7 @@ const esc = value =>
 
 const timestampOf = question =>
   Number(
+    question?.importedAt ||
     question?.submittedAt ||
     question?.createdAt ||
     question?.updatedAt ||
@@ -57,6 +64,110 @@ const dateLabel = timestamp =>
     ? new Date(timestamp).toLocaleString()
     : "Submission date unavailable";
 
+/* -----------------------------
+   Supabase signed image URLs
+----------------------------- */
+
+async function getQuestionImageUrl(image) {
+  if (
+    !image ||
+    image.bucket !== "learning-materials" ||
+    typeof image.path !== "string" ||
+    !image.path.startsWith("question-assets/")
+  ) {
+    throw new Error("Invalid question image information.");
+  }
+
+  const cached = signedUrlCache.get(image.path);
+
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.url;
+  }
+
+  if (!admin) {
+    throw new Error("Administrator authentication required.");
+  }
+
+  const token = await admin.getIdToken();
+
+  const formData = new FormData();
+  formData.append("action", "sign");
+  formData.append("path", image.path);
+
+  const response = await fetch(SUPABASE_FUNCTION_URL, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      apikey: SUPABASE_PUBLISHABLE_KEY
+    },
+    body: formData
+  });
+
+  const result = await response.json();
+
+  if (!response.ok || !result.success || !result.signedUrl) {
+    throw new Error(
+      result.error || "Could not retrieve the question image."
+    );
+  }
+
+  signedUrlCache.set(image.path, {
+    url: result.signedUrl,
+    expiresAt: Date.now() + 50 * 60 * 1000
+  });
+
+  return result.signedUrl;
+}
+
+async function loadQuestionImages() {
+  const cards = list.querySelectorAll(
+    ".item[data-id] .question-image"
+  );
+
+  for (const container of cards) {
+    const id = container.dataset.id;
+    const question = queue[id];
+
+    if (!question?.image) continue;
+
+    try {
+      container.textContent = "Loading question image...";
+
+      const url = await getQuestionImageUrl(question.image);
+
+      if (!container.isConnected || !admin) continue;
+
+      const img = document.createElement("img");
+
+      img.src = url;
+      img.alt = "Question diagram or image";
+      img.loading = "lazy";
+
+      img.style.display = "block";
+      img.style.maxWidth = "100%";
+      img.style.maxHeight = "420px";
+      img.style.objectFit = "contain";
+      img.style.margin = "10px 0";
+      img.style.borderRadius = "10px";
+      img.style.background = "#ffffff";
+
+      img.onerror = () => {
+        container.textContent =
+          "The image could not be displayed.";
+      };
+
+      container.replaceChildren(img);
+
+    } catch (error) {
+      console.error("Question image error:", error);
+
+      if (container.isConnected) {
+        container.textContent =
+          "Image unavailable: " + error.message;
+      }
+    }
+  }
+}
 
 /* -----------------------------
    Styling
@@ -222,6 +333,15 @@ style.textContent = `
   color: #e7eaf1;
 }
 
+#hai-final-review .question-image {
+  margin: 10px 0 16px;
+  padding: 10px;
+  border: 1px solid #485268;
+  border-radius: 10px;
+  color: #cbd5e1;
+  font-size: 13px;
+}
+
 @media(max-width:560px) {
   #hai-final-review {
     padding: 13px;
@@ -235,7 +355,6 @@ style.textContent = `
 `;
 
 document.head.append(style);
-
 
 /* -----------------------------
    Queue interface
@@ -293,12 +412,17 @@ const count = panel.querySelector("#final-count");
 const search = panel.querySelector("#final-search");
 const clearButton = panel.querySelector("#clear-pending");
 
-
 /* -----------------------------
    Question card
 ----------------------------- */
 
 function makeCard(id, question, isNew) {
+  const hasAnswer =
+    question.answerIndex !== null &&
+    question.answerIndex !== undefined &&
+    Number.isInteger(Number(question.answerIndex)) &&
+    Number(question.answerIndex) >= 0 &&
+    Number(question.answerIndex) <= 3;
 
   return `
 
@@ -325,7 +449,11 @@ function makeCard(id, question, isNew) {
 
         <br>
 
-        Submitted by ${esc(question.createdBy || "unknown")}
+        Submitted by ${esc(
+          question.importedBy ||
+          question.createdBy ||
+          "unknown"
+        )}
 
         <br>
 
@@ -340,6 +468,12 @@ function makeCard(id, question, isNew) {
         }
 
       </p>
+
+      ${
+        question.image
+          ? `<div class="question-image" data-id="${esc(id)}">Loading question image...</div>`
+          : ""
+      }
 
       <label>Question</label>
 
@@ -365,11 +499,15 @@ function makeCard(id, question, isNew) {
 
       <select class="answer">
 
+        <option value="" ${!hasAnswer ? "selected" : ""}>
+          Unanswered
+        </option>
+
         ${["A", "B", "C", "D"].map((letter, index) => `
 
           <option
             value="${index}"
-            ${Number(question.answerIndex) === index ? "selected" : ""}
+            ${hasAnswer && Number(question.answerIndex) === index ? "selected" : ""}
           >
             ${letter}
           </option>
@@ -413,13 +551,11 @@ function makeCard(id, question, isNew) {
   `;
 }
 
-
 /* -----------------------------
    Render queue
 ----------------------------- */
 
 function render() {
-
   const entries = Object.entries(queue)
 
     .filter(([id, question]) =>
@@ -434,7 +570,6 @@ function render() {
   const term = search.value.trim().toLowerCase();
 
   const filtered = entries.filter(([id, question]) => {
-
     if (!term) return true;
 
     const searchable = [
@@ -448,29 +583,24 @@ function render() {
     return searchable.some(value =>
       String(value || "").toLowerCase().includes(term)
     );
-
   });
 
   const now = Date.now();
 
   const fresh = filtered.filter(([id, question]) => {
-
     const timestamp = timestampOf(question);
 
     return timestamp > 0 &&
       now - timestamp <= NEW_WINDOW_MS;
-
   });
 
   const older = filtered.filter(([id, question]) => {
-
     const timestamp = timestampOf(question);
 
     return !(
       timestamp > 0 &&
       now - timestamp <= NEW_WINDOW_MS
     );
-
   });
 
   count.textContent =
@@ -480,38 +610,28 @@ function render() {
     (term ? ` · ${filtered.length} search result(s)` : "");
 
   if (!filtered.length) {
-
     list.innerHTML = `
-
       <div class="empty-list">
-
         ${
           entries.length
             ? "No pending questions match your search."
             : "The final review queue is empty."
         }
-
       </div>
-
     `;
 
     return;
   }
 
   function renderGroup(title, items, isNew) {
-
     if (!items.length) return "";
 
     return `
-
       <section class="queue-group">
 
         <div class="group-heading">
-
           <h3>${title}</h3>
-
           <span class="meta">${items.length} question(s)</span>
-
         </div>
 
         ${items.map(([id, question]) =>
@@ -519,20 +639,17 @@ function render() {
         ).join("")}
 
       </section>
-
     `;
   }
 
   list.innerHTML =
-
     renderGroup("New Submissions", fresh, true) +
-
     renderGroup("Previously Pending", older, false);
 
   attachCardActions();
 
+  loadQuestionImages();
 }
-
 
 /* -----------------------------
    Card actions
@@ -540,97 +657,83 @@ function render() {
 
 function attachCardActions() {
 
-
   /* Save corrections */
 
   list.querySelectorAll(".save").forEach(button => {
-
     button.addEventListener("click", async () => {
-
       if (!admin) return;
 
       const card = button.closest("[data-id]");
       const id = card.dataset.id;
 
       const options = [...card.querySelectorAll(".opt")]
-
         .sort((a, b) =>
           Number(a.dataset.i) - Number(b.dataset.i)
         )
-
         .map(input => input.value.trim());
 
-      const data = {
+      const answerValue =
+        card.querySelector(".answer").value;
 
+      const data = {
         question: card.querySelector(".q").value.trim(),
 
         options,
 
-        answerIndex: Number(
-          card.querySelector(".answer").value
-        ),
+        answerIndex:
+          answerValue === ""
+            ? null
+            : Number(answerValue),
 
-        explanation: card.querySelector(".explanation").value.trim(),
+        explanation:
+          card.querySelector(".explanation").value.trim(),
 
-        difficulty: Number(
-          card.querySelector(".difficulty").value
-        ),
+        difficulty:
+          Number(card.querySelector(".difficulty").value),
 
         updatedAt: Date.now(),
 
         reviewStatus: "pending_review",
 
         verified: false
-
       };
 
       if (
         !data.question ||
         options.length !== 4 ||
         options.some(option => !option) ||
-        !data.explanation ||
         data.difficulty < 1 ||
         data.difficulty > 7
       ) {
-
-        alert("Complete all fields and options before saving.");
-
+        alert("Complete the question, all four options and a valid difficulty before saving.");
         return;
-
       }
 
       button.disabled = true;
 
       try {
-
         await update(
           ref(database, `pendingQuestions/${id}`),
           data
         );
 
-        alert("Corrections saved. The question still awaits final approval.");
+        alert(
+          "Corrections saved. The question still awaits final approval."
+        );
 
       } catch (error) {
-
         alert("Save failed: " + error.message);
 
       } finally {
-
         button.disabled = false;
-
       }
-
     });
-
   });
-
 
   /* Approve and publish */
 
   list.querySelectorAll(".approve").forEach(button => {
-
     button.addEventListener("click", async () => {
-
       if (!admin) return;
 
       const card = button.closest("[data-id]");
@@ -646,14 +749,14 @@ function attachCardActions() {
       button.disabled = true;
 
       try {
-
         const options = [...card.querySelectorAll(".opt")]
-
           .sort((a, b) =>
             Number(a.dataset.i) - Number(b.dataset.i)
           )
-
           .map(input => input.value.trim());
+
+        const answerValue =
+          card.querySelector(".answer").value;
 
         const publishedId =
           push(ref(database, "questionBank")).key;
@@ -661,22 +764,22 @@ function attachCardActions() {
         const now = Date.now();
 
         const data = {
-
           ...question,
 
           question: card.querySelector(".q").value.trim(),
 
           options,
 
-          answerIndex: Number(
-            card.querySelector(".answer").value
-          ),
+          answerIndex:
+            answerValue === ""
+              ? null
+              : Number(answerValue),
 
-          explanation: card.querySelector(".explanation").value.trim(),
+          explanation:
+            card.querySelector(".explanation").value.trim(),
 
-          difficulty: Number(
-            card.querySelector(".difficulty").value
-          ),
+          difficulty:
+            Number(card.querySelector(".difficulty").value),
 
           id: publishedId,
 
@@ -689,32 +792,26 @@ function attachCardActions() {
           approvedBy: admin.uid,
 
           updatedAt: now
-
         };
 
         if (
           !data.question ||
           options.length !== 4 ||
           options.some(option => !option) ||
-          !data.explanation ||
           data.difficulty < 1 ||
           data.difficulty > 7
         ) {
-
           throw new Error(
             "Please correct incomplete fields first."
           );
-
         }
 
         const patch = {
-
           [`questionBank/${publishedId}`]: data,
 
           [`pendingQuestions/${id}`]: null,
 
           [`publishedReviewLog/${id}`]: {
-
             queueId: id,
 
             publishedQuestionId: publishedId,
@@ -726,9 +823,7 @@ function attachCardActions() {
             sourceDraftId: question.sourceDraftId || null,
 
             question: data.question
-
           }
-
         };
 
         await update(ref(database), patch);
@@ -738,28 +833,19 @@ function attachCardActions() {
         );
 
       } catch (error) {
-
         alert("Publish failed: " + error.message);
 
       } finally {
-
         busyIds.delete(id);
-
         button.disabled = false;
-
       }
-
     });
-
   });
-
 
   /* Reject and archive */
 
   list.querySelectorAll(".reject").forEach(button => {
-
     button.addEventListener("click", async () => {
-
       if (!admin) return;
 
       const id = button.closest("[data-id]").dataset.id;
@@ -769,13 +855,10 @@ function attachCardActions() {
       }
 
       try {
-
         const now = Date.now();
 
         await update(ref(database), {
-
           [`rejectedQuestions/${id}`]: {
-
             ...queue[id],
 
             status: "rejected",
@@ -783,27 +866,19 @@ function attachCardActions() {
             rejectedAt: now,
 
             rejectedBy: admin.uid
-
           },
 
           [`pendingQuestions/${id}`]: null
-
         });
 
         alert("Question rejected and archived.");
 
       } catch (error) {
-
         alert("Reject failed: " + error.message);
-
       }
-
     });
-
   });
-
 }
-
 
 /* -----------------------------
    Search
@@ -811,49 +886,35 @@ function attachCardActions() {
 
 search.addEventListener("input", render);
 
-
 /* -----------------------------
    Delete all pending questions
 ----------------------------- */
 
 clearButton.addEventListener("click", async () => {
-
   if (!admin) return;
 
   const total = Object.keys(queue || {}).length;
 
   if (!total) {
-
     alert("The pending queue is already empty.");
-
     return;
-
   }
 
   const confirmation = prompt(
-
     `This permanently deletes all ${total} entries under pendingQuestions.\n\n` +
-
     "It does NOT delete published questions, HAI drafts, " +
-
     "or rejected-question archives.\n\n" +
-
     "Type DELETE to continue:"
-
   );
 
   if (confirmation !== "DELETE") {
-
     alert("Deletion cancelled.");
-
     return;
-
   }
 
   clearButton.disabled = true;
 
   try {
-
     await remove(ref(database, "pendingQuestions"));
 
     alert(
@@ -861,46 +922,37 @@ clearButton.addEventListener("click", async () => {
     );
 
   } catch (error) {
-
     alert(
       "Could not clear the pending queue: " + error.message
     );
 
   } finally {
-
     clearButton.disabled = false;
-
   }
-
 });
-
 
 /* -----------------------------
    Administrator authentication
 ----------------------------- */
 
 onAuthStateChanged(auth, user => {
-
   admin =
     user && user.uid === ADMIN_UID
       ? user
       : null;
 
   if (!admin) {
-
     panel.hidden = true;
 
     if (stop) {
-
       stop();
       stop = null;
-
     }
 
     queue = {};
+    signedUrlCache.clear();
 
     return;
-
   }
 
   panel.hidden = false;
@@ -908,25 +960,16 @@ onAuthStateChanged(auth, user => {
   if (stop) stop();
 
   stop = onValue(
-
     ref(database, "pendingQuestions"),
 
     snapshot => {
-
       queue = snapshot.val() || {};
-
       render();
-
     },
 
     error => {
-
       count.textContent =
         "Queue loading error: " + error.message;
-
     }
-
   );
-
 });
- 
