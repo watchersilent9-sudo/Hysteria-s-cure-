@@ -37,6 +37,64 @@ import {
   runTransaction
 } from "https://www.gstatic.com/firebasejs/13.0.0/firebase-database.js";
 
+const SUPABASE_FUNCTION_URL =
+  "https://iltnklpuyifvnojiqrkh.supabase.co/functions/v1/manage-question-assets";
+
+const SUPABASE_PUBLISHABLE_KEY =
+  "sb_publishable_wMSMx1WpGWn7Tk0zBUDAhg_Jlj8RWDO";
+
+/*
+ * Retrieves a temporary signed URL for a published question image.
+ * The Edge Function verifies the student's Firebase authentication
+ * and checks that the question is published before signing the image.
+ */
+async function getPublishedQuestionImage(questionId) {
+  if (!questionId || !auth.currentUser) {
+    return null;
+  }
+
+  try {
+    const token = await auth.currentUser.getIdToken();
+
+    const form = new FormData();
+    form.append("action", "sign-published");
+    form.append("questionId", String(questionId));
+
+    const response = await fetch(SUPABASE_FUNCTION_URL, {
+      method: "POST",
+
+      headers: {
+        Authorization: `Bearer ${token}`,
+        apikey: SUPABASE_PUBLISHABLE_KEY
+      },
+
+      body: form
+    });
+
+    if (!response.ok) {
+      throw new Error(
+        `Image request failed with status ${response.status}.`
+      );
+    }
+
+    const result = await response.json();
+
+    return (
+      result.success && result.signedUrl
+        ? result.signedUrl
+        : null
+    );
+
+  } catch (error) {
+    console.warn(
+      "Question image unavailable:",
+      error
+    );
+
+    return null;
+  }
+}
+
 const $ = id => document.getElementById(id);
 
 const subjectSearch = $("subject-search");
@@ -1009,13 +1067,71 @@ function renderCurrentQuestion() {
     )
   );
 
-  questionArea.appendChild(
+    questionArea.appendChild(
     createElement(
       "h2",
       "question-text",
       question.question
     )
   );
+
+  // Published question image
+  if (question.image && question.id) {
+    const imageContainer = createElement(
+      "div",
+      "question-image-container"
+    );
+
+    imageContainer.style.margin = "16px 0";
+    imageContainer.style.textAlign = "center";
+    imageContainer.style.width = "100%";
+
+    const imageStatus = createElement(
+      "p",
+      "question-image-status",
+      "Loading question image..."
+    );
+
+    imageStatus.setAttribute("aria-live", "polite");
+
+    imageContainer.appendChild(imageStatus);
+    questionArea.appendChild(imageContainer);
+
+    getPublishedQuestionImage(
+      question.originalQuestionId || question.id
+    ).then(imageUrl => {
+      if (!imageUrl) {
+        imageContainer.remove();
+        return;
+      }
+
+      const image = document.createElement("img");
+
+      image.src = imageUrl;
+      image.alt = "Illustration for the question";
+      image.loading = "lazy";
+      image.decoding = "async";
+
+      image.style.display = "block";
+      image.style.maxWidth = "100%";
+      image.style.maxHeight = "420px";
+      image.style.width = "auto";
+      image.style.height = "auto";
+      image.style.objectFit = "contain";
+      image.style.margin = "0 auto";
+      image.style.borderRadius = "12px";
+
+      image.addEventListener("error", () => {
+        console.warn(
+          "The question image could not be displayed."
+        );
+
+        imageContainer.remove();
+      });
+
+      imageContainer.replaceChildren(image);
+    });
+  }
 
   // Answer options
   const optionsContainer = createElement(
