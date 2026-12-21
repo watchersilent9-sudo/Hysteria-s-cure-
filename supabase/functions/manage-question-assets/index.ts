@@ -47,7 +47,7 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const projectId = Deno.env.get("FIREBASE_PROJECT_ID");
+    const projectId = Deno.env.get("FIREBASE_PROJECT_ID2");
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
 
