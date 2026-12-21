@@ -1,0 +1,351 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Past Question Importer | Hysteria's Cure</title>
+
+    <link rel="stylesheet" href="css/faction-themes.css">
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 24px 16px;
+            font-family: Arial, sans-serif;
+        }
+
+        .import-container {
+            width: 100%;
+            max-width: 850px;
+            margin: 0 auto;
+        }
+
+        .page-header {
+            margin-bottom: 28px;
+        }
+
+        .page-header h1 {
+            margin-bottom: 8px;
+        }
+
+        .import-card {
+            padding: 22px;
+            margin-bottom: 20px;
+            border: 1px solid var(--border-color, #88888855);
+            border-radius: 12px;
+            background: var(--card-bg, transparent);
+        }
+
+        .form-group {
+            margin-bottom: 18px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+        }
+
+        input,
+        select,
+        button {
+            width: 100%;
+            padding: 12px;
+            border-radius: 7px;
+            font: inherit;
+        }
+
+        input,
+        select {
+            border: 1px solid #88888888;
+            background: transparent;
+            color: inherit;
+        }
+
+        button {
+            border: none;
+            cursor: pointer;
+            font-weight: 600;
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .primary-button {
+            background: var(--primary-color, #5145cd);
+            color: white;
+        }
+
+        .secondary-button {
+            margin-top: 10px;
+            border: 1px solid #88888888;
+            background: transparent;
+            color: inherit;
+        }
+
+        .notice {
+            padding: 13px;
+            border-radius: 8px;
+            background: #88888818;
+            line-height: 1.6;
+        }
+
+        .status {
+            margin-top: 15px;
+            white-space: pre-wrap;
+            line-height: 1.5;
+        }
+
+        .question-list {
+            display: grid;
+            gap: 16px;
+        }
+
+        .question-card {
+            padding: 16px;
+            border: 1px solid #88888866;
+            border-radius: 10px;
+        }
+
+        .question-card textarea {
+            width: 100%;
+            min-height: 85px;
+            padding: 10px;
+            margin-bottom: 12px;
+            border: 1px solid #88888888;
+            border-radius: 7px;
+            background: transparent;
+            color: inherit;
+            font: inherit;
+        }
+
+        .option-input {
+            margin-bottom: 8px;
+        }
+
+        .question-meta {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px;
+        }
+
+        .question-meta label {
+            font-size: 13px;
+        }
+
+        .rights-label {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            font-weight: normal;
+            line-height: 1.5;
+        }
+
+        .rights-label input {
+            width: auto;
+            margin-top: 4px;
+        }
+
+        @media (max-width: 550px) {
+            .question-meta {
+                grid-template-columns: 1fr;
+            }
+
+            .import-card {
+                padding: 16px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <main class="import-container">
+
+        <header class="page-header">
+            <h1>Past Question PDF Importer</h1>
+            <p>
+                Import, organise, review and prepare past questions
+                for the Hysteria's Cure question bank.
+            </p>
+            <a href="admin-questions.html">Back to Question Bank</a>
+        </header>
+
+        <section class="import-card">
+            <h2>1. Select PDF files</h2>
+
+            <p class="notice">
+                Select a question PDF and, if available, a separate
+                answer-key PDF. The importer will extract text for
+                review. Extracted questions must be checked before
+                submission.
+            </p>
+
+            <div class="form-group">
+                <label for="pdf-file">Question PDF</label>
+                <input
+                    type="file"
+                    id="pdf-file"
+                    accept=".pdf,application/pdf"
+                >
+            </div>
+
+            <div class="form-group">
+                <label for="answer-file">
+                    Answer-key PDF (optional)
+                </label>
+                <input
+                    type="file"
+                    id="answer-file"
+                    accept=".pdf,application/pdf"
+                >
+            </div>
+
+            <div class="form-group">
+                <label for="subject">Subject</label>
+                <select id="subject">
+                    <option value="">Select subject</option>
+                    <option value="Biology">Biology</option>
+                    <option value="Chemistry">Chemistry</option>
+                    <option value="Physics">Physics</option>
+                    <option value="Mathematics">Mathematics</option>
+                    <option value="English">English Language</option>
+                    <option value="Government">Government</option>
+                    <option value="Economics">Economics</option>
+                    <option value="Literature">Literature</option>
+                    <option value="Other">Other</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="year-range">Year or year range</label>
+                <input
+                    type="text"
+                    id="year-range"
+                    placeholder="e.g. 2018 or 2015-2024"
+                >
+            </div>
+
+            <button
+                type="button"
+                class="primary-button"
+                id="extract"
+            >
+                Extract Questions
+            </button>
+
+            <button
+                type="button"
+                class="secondary-button"
+                id="add-synthetic"
+            >
+                Add Test Questions
+            </button>
+
+            <p id="status" class="status" role="status">
+                Waiting for a PDF.
+            </p>
+        </section>
+
+        <section class="import-card">
+            <h2>2. Match the answer key</h2>
+
+            <div class="form-group">
+                <label for="answer-format">Answer-key format</label>
+                <select id="answer-format">
+                    <option value="auto">Automatic detection</option>
+                    <option value="number-letter">
+                        Question number and letter
+                    </option>
+                    <option value="year-number-letter">
+                        Year, question number and letter
+                    </option>
+                </select>
+            </div>
+            <div id="answer-pages-container" style="display: none; margin-top: 20px;">
+
+    <h3>Answer PDF pages</h3>
+
+    <p class="notice">
+        Assign the correct examination year to each answer section.
+        Pages will retain their assigned year until another year
+        is selected.
+    </p>
+
+    <div id="answer-pages-list" class="question-list"></div>
+
+            </div>
+            <button
+                type="button"
+                class="secondary-button"
+                id="match-answers"
+            >
+                Match Answers
+            </button>
+
+            <p class="notice">
+                Answer matching is only a suggestion. Always verify
+                the correct option manually before submission.
+            </p>
+        </section>
+
+        <section class="import-card">
+            <h2>3. Review extracted questions</h2>
+
+            <p>
+                Check the question text, all four options, correct
+                answer, topic, year and explanation.
+            </p>
+
+            <div id="review-list" class="question-list">
+                <p>No questions extracted yet.</p>
+            </div>
+        </section>
+
+        <section class="import-card">
+            <h2>4. Submission permission</h2>
+
+            <label class="rights-label" for="rights-confirmed">
+                <input
+                    type="checkbox"
+                    id="rights-confirmed"
+                >
+                <span>
+                    I confirm that I have permission or the necessary
+                    rights to submit the PDF-derived questions to
+                    Hysteria's Cure.
+                </span>
+            </label>
+
+            <button
+                type="button"
+                class="primary-button"
+                id="submit-reviewed"
+                disabled
+                style="margin-top: 18px;"
+            >
+                Submit Reviewed Questions
+            </button>
+
+            <p class="notice" style="margin-top: 15px;">
+                Questions will be sent to the pending review queue.
+                They will not be published directly to the live
+                question bank.
+            </p>
+        </section>
+
+    </main>
+
+    <script
+        type="module"
+        src="js/past-question-import.js"
+    ></script>
+</body>
+</html>
