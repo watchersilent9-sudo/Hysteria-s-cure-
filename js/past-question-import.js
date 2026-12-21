@@ -884,7 +884,7 @@ elements.submitReviewed.addEventListener("click", async () => {
                 options: question.options.map(
                     option => option.trim()
                 ),
-
+                 image,
                 answerIndex: hasAnswer
                     ? question.answerIndex
                     : null,
