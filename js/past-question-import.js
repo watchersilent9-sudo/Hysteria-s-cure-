@@ -591,8 +591,18 @@ function renderAnswerPages() {
         wrapper.append(heading, label, input, preview);
         elements.answerPagesList.appendChild(wrapper);
     });
+const applyButton = document.createElement("button");
 
-    elements.answerPagesContainer.style.display = "block";
+applyButton.type = "button";
+applyButton.textContent = "Apply Answer Matches";
+
+applyButton.addEventListener("click", () => {
+    applyAnswerMatches();
+});
+
+elements.answerPagesList.appendChild(applyButton);
+
+elements.answerPagesContainer.style.display = "block";
 }
 
 // --------------------------------------------------
