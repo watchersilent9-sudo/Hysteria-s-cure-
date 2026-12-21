@@ -771,7 +771,44 @@ elements.rightsConfirmed.addEventListener(
     "change",
     updateSubmitButton
 );
+// --------------------------------------------------
+// SUPABASE QUESTION IMAGE UPLOAD
+// --------------------------------------------------
 
+async function uploadQuestionImage(file, questionNumber) {
+    if (!file) return null;
+
+    const token = await currentUser.getIdToken();
+
+    const formData = new FormData();
+    formData.append("file", file);
+    formData.append("questionNumber", String(questionNumber));
+
+    const response = await fetch(
+        "https://iltnklpuyifvnojiqrkh.supabase.co/functions/v1/manage-question-assets",
+        {
+            method: "POST",
+            headers: {
+                Authorization: `Bearer ${token}`,
+                apikey: "sb_publishable_wMSMx1WpGWn7Tk0zBUDAhg_Jlj8RWDO"
+            },
+            body: formData
+        }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+        throw new Error(
+            result.error || "Question image upload failed."
+        );
+    }
+
+    return {
+        bucket: result.bucket,
+        path: result.path
+    };
+}
 // --------------------------------------------------
 // SUBMIT TO PENDING REVIEW
 // --------------------------------------------------
@@ -826,7 +863,14 @@ elements.submitReviewed.addEventListener("click", async () => {
             const hasAnswer =
                 question.answerIndex !== null &&
                 question.answerIndex !== undefined;
-
+            
+            const image = question.imageFile
+          ? await uploadQuestionImage(
+            question.imageFile,
+            question.number
+           )
+           : null;
+             
             const record = {
                 subject:
                     question.subject ||
