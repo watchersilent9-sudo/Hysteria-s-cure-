@@ -4,22 +4,26 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#11111b">
     <title>My Profile | Hysteria's Cure</title>
 
     <link rel="stylesheet" href="css/style.css">
     <link rel="stylesheet" href="css/faction-themes.css">
 
     <style>
+        * {
+            box-sizing: border-box;
+        }
+
         .profile-container {
             width: min(850px, 92%);
-            margin: 35px auto;
+            margin: 35px auto 60px;
         }
 
         .profile-heading {
             margin-bottom: 25px;
         }
 
-        .profile-heading p,
         .muted {
             color: var(--text-secondary);
         }
@@ -60,7 +64,6 @@
         .profile-field input,
         .profile-field select {
             width: 100%;
-            box-sizing: border-box;
             padding: 12px;
             border-radius: 8px;
             border: 1px solid var(--border);
@@ -70,7 +73,7 @@
         }
 
         .profile-field input:disabled {
-            opacity: 0.75;
+            opacity: .75;
         }
 
         .profile-actions {
@@ -92,18 +95,46 @@
             cursor: pointer;
         }
 
+        .profile-actions button:disabled {
+            opacity: .6;
+            cursor: wait;
+        }
+
         .profile-notice {
             color: var(--text-secondary);
-            font-size: 0.9rem;
+            font-size: .9rem;
             margin-top: 12px;
+            line-height: 1.6;
+        }
+
+        #profile-message {
+            margin-top: 15px;
+            padding: 12px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--text-secondary);
+            line-height: 1.5;
+        }
+
+        #profile-message:empty {
+            display: none;
+        }
+
+        @media (max-width: 520px) {
+            .profile-card,
+            .profile-section {
+                padding: 17px;
+            }
         }
     </style>
 </head>
 
 <body>
+
     <header class="site-header">
         <div class="container">
             <a href="index.html">Hysteria's Cure</a>
+
             <nav>
                 <a href="student-dashboard.html">Dashboard</a>
                 <a href="towers.html">Towers</a>
@@ -113,16 +144,26 @@
     </header>
 
     <main class="profile-container">
+
         <section class="profile-heading">
             <h1>My Profile</h1>
-            <p>Manage your account details and learning preferences.</p>
+            <p class="muted">
+                Manage your account details and learning preferences.
+            </p>
         </section>
 
         <section class="profile-card">
             <div class="profile-avatar" id="profile-avatar">?</div>
-            <h2 id="profile-display-name">Student</h2>
-            <p class="muted" id="profile-email">Account details will appear here.</p>
-            <p class="muted">Your personal learning profile</p>
+
+            <h2 id="profile-display-name">Loading profile...</h2>
+
+            <p class="muted" id="profile-email">
+                Loading account details...
+            </p>
+
+            <p class="muted">
+                Your personal learning profile
+            </p>
         </section>
 
         <section class="profile-section">
@@ -130,16 +171,21 @@
 
             <div class="profile-field">
                 <label for="display-name">Display Name</label>
+
                 <input
                     type="text"
                     id="display-name"
                     placeholder="Your display name"
-                    autocomplete="name"
+                    autocomplete="nickname"
+                    minlength="2"
+                    maxlength="40"
+                    required
                 >
             </div>
 
             <div class="profile-field">
                 <label for="email">Email Address</label>
+
                 <input
                     type="email"
                     id="email"
@@ -149,8 +195,8 @@
             </div>
 
             <p class="profile-notice">
-                Your saved account details will be loaded from Firebase when
-                this page is connected.
+                Your email address is managed by your account
+                authentication provider and cannot be changed here.
             </p>
         </section>
 
@@ -159,6 +205,7 @@
 
             <div class="profile-field">
                 <label for="faction">Selected Faction</label>
+
                 <select id="faction">
                     <option value="readers">Readers</option>
                     <option value="gamers">Gamers</option>
@@ -169,23 +216,29 @@
 
             <div class="profile-field">
                 <label for="level">Current Learning Level</label>
+
                 <input
                     type="text"
                     id="level"
-                    value="Basic"
+                    value="Loading..."
                     disabled
                 >
             </div>
 
             <p class="profile-notice">
-                Changing factions will eventually update your saved profile
-                and site theme. This form does not save changes yet.
+                Your learning level is calculated from your accumulated XP.
+                It cannot be manually changed here.
             </p>
 
             <div class="profile-actions">
-                <button type="button" id="save-profile">Save Changes</button>
+                <button type="button" id="save-profile">
+                    Save Changes
+                </button>
+
                 <a href="levels.html">View Levels</a>
             </div>
+
+            <p id="profile-message" role="status" aria-live="polite"></p>
         </section>
 
         <section class="profile-section">
@@ -193,13 +246,205 @@
 
             <div class="profile-actions">
                 <a href="learning-library.html">Learning Library</a>
+                <a href="materials.html">My Materials</a>
                 <a href="study-plan.html">Study Plan</a>
                 <a href="rewards.html">Rewards</a>
-                <a href="login.html">Login Page</a>
+                <a href="settings.html">Settings</a>
+                <a href="student-dashboard.html">Dashboard</a>
             </div>
         </section>
+
     </main>
 
     <script type="module" src="js/faction-theme.js"></script>
+
+    <script type="module">
+        import { auth, database } from "./js/firebase-client.js";
+
+        import {
+            onAuthStateChanged,
+            updateProfile
+        } from "https://www.gstatic.com/firebasejs/13.0.0/firebase-auth.js";
+
+        import {
+            ref,
+            get,
+            update
+        } from "https://www.gstatic.com/firebasejs/13.0.0/firebase-database.js";
+
+        const nameInput = document.getElementById("display-name");
+        const emailInput = document.getElementById("email");
+        const factionInput = document.getElementById("faction");
+        const levelInput = document.getElementById("level");
+
+        const displayName = document.getElementById(
+            "profile-display-name"
+        );
+
+        const emailDisplay = document.getElementById("profile-email");
+        const avatar = document.getElementById("profile-avatar");
+        const saveButton = document.getElementById("save-profile");
+        const message = document.getElementById("profile-message");
+
+        const VALID_FACTIONS = [
+            "readers",
+            "gamers",
+            "movie-lovers",
+            "independent"
+        ];
+
+        let currentUser = null;
+
+        function calculateLevel(totalXP) {
+            const xp = Math.max(0, Number(totalXP) || 0);
+
+            if (xp >= 100000) return "Hell-Mastery";
+            if (xp >= 70000) return "Genius";
+            if (xp >= 30000) return "Genius";
+            if (xp >= 7500) return "Mastery";
+            if (xp >= 500) return "Intermediate";
+
+            return "Basic";
+        }
+
+        function updateIdentity(name, email) {
+            const safeName = name || "Student";
+
+            displayName.textContent = safeName;
+            nameInput.value = safeName;
+
+            emailInput.value = email || "";
+            emailDisplay.textContent = email || "No email available";
+
+            avatar.textContent =
+                safeName.trim().charAt(0).toUpperCase() || "?";
+        }
+
+        function showMessage(text) {
+            message.textContent = text;
+        }
+
+        async function loadProfile(user) {
+            currentUser = user;
+
+            updateIdentity(
+                user.displayName ||
+                (user.email ? user.email.split("@")[0] : "Student"),
+                user.email
+            );
+
+            try {
+                const userSnapshot = await get(
+                    ref(database, `users/${user.uid}`)
+                );
+
+                const userData = userSnapshot.exists()
+                    ? userSnapshot.val()
+                    : {};
+
+                const faction = userData.faction;
+
+                if (VALID_FACTIONS.includes(faction)) {
+                    factionInput.value = faction;
+                } else {
+                    factionInput.value = "independent";
+                }
+
+                const progressSnapshot = await get(
+                    ref(database, `users/${user.uid}/progress`)
+                );
+
+                const progress = progressSnapshot.exists()
+                    ? progressSnapshot.val()
+                    : {};
+
+                levelInput.value = calculateLevel(progress.xp);
+
+            } catch (error) {
+                console.error("Profile loading error:", error);
+
+                levelInput.value = "Unavailable";
+
+                showMessage(
+                    "Some profile information could not be loaded. " +
+                    "Check your connection and try again."
+                );
+            }
+        }
+
+        onAuthStateChanged(auth, async user => {
+            if (!user) {
+                window.location.replace("login.html");
+                return;
+            }
+
+            await loadProfile(user);
+        });
+
+        saveButton.addEventListener("click", async () => {
+            if (!currentUser) {
+                showMessage("Please wait for your account to load.");
+                return;
+            }
+
+            const newName = nameInput.value.trim();
+            const newFaction = factionInput.value;
+
+            if (newName.length < 2) {
+                showMessage(
+                    "Your display name must contain at least 2 characters."
+                );
+                return;
+            }
+
+            if (newName.length > 40) {
+                showMessage(
+                    "Your display name cannot exceed 40 characters."
+                );
+                return;
+            }
+
+            if (!VALID_FACTIONS.includes(newFaction)) {
+                showMessage("Please select a valid faction.");
+                return;
+            }
+
+            saveButton.disabled = true;
+            saveButton.textContent = "Saving...";
+            showMessage("Saving your profile...");
+
+            try {
+                await updateProfile(currentUser, {
+                    displayName: newName
+                });
+
+                await update(
+                    ref(database, `users/${currentUser.uid}`),
+                    {
+                        displayName: newName,
+                        faction: newFaction
+                    }
+                );
+
+                updateIdentity(newName, currentUser.email);
+
+                showMessage("Your profile has been saved successfully.");
+
+            } catch (error) {
+                console.error("Profile save error:", error);
+
+                showMessage(
+                    "Could not save your profile. " +
+                    "Please check your connection and try again. " +
+                    (error.code || "")
+                );
+
+            } finally {
+                saveButton.disabled = false;
+                saveButton.textContent = "Save Changes";
+            }
+        });
+    </script>
+
 </body>
 </html>
