@@ -2,159 +2,244 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-  <title>Learning Library | Hysteria's Cure</title>
+    <title>Learning Library | Hysteria's Cure</title>
 
-  <link rel="stylesheet" href="css/style.css">
-  <link rel="stylesheet" href="css/faction-themes.css">
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/faction-themes.css">
 
-  <style>
-    .library-container {
-      width: min(100% - 32px, 1000px);
-      margin: 40px auto;
-    }
+    <style>
+        .library-container {
+            width: min(1050px, 92%);
+            margin: 35px auto 60px;
+        }
 
-    .library-heading {
-      text-align: center;
-      margin-bottom: 28px;
-    }
+        .library-heading {
+            margin-bottom: 30px;
+        }
 
-    .library-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 18px;
-    }
+        .library-heading p,
+        .library-card p,
+        .library-notice p {
+            color: var(--text-secondary);
+            line-height: 1.7;
+        }
 
-    .library-card {
-      padding: 22px;
-      border-radius: 14px;
-      background: var(--bg-card, #1b1b2a);
-      color: var(--text-primary, #f4f2ff);
-      border: 1px solid var(--border, rgba(255,255,255,.1));
-    }
+        .library-grid {
+            display: grid;
+            grid-template-columns: repeat(
+                auto-fit,
+                minmax(230px, 1fr)
+            );
+            gap: 18px;
+        }
 
-    .library-card p {
-      color: var(--text-secondary, #aaa9c0);
-      line-height: 1.6;
-    }
+        .library-card {
+            display: flex;
+            flex-direction: column;
+            padding: 22px;
+            border-radius: 14px;
+            background: var(--bg-card);
+            color: var(--text-primary);
+            border: 1px solid var(--border);
+        }
 
-    .library-card button {
-      padding: 10px 14px;
-      border: none;
-      border-radius: 8px;
-      cursor: pointer;
-      background: var(--accent, #a78bfa);
-      color: white;
-    }
+        .library-card h2 {
+            margin-top: 0;
+        }
 
-    .upload-area {
-      margin-top: 24px;
-      padding: 22px;
-      border: 1px dashed var(--border, #777);
-      border-radius: 14px;
-    }
+        .library-card p {
+            flex: 1;
+        }
 
-    #file-list {
-      overflow-wrap: anywhere;
-      line-height: 1.8;
-    }
-  </style>
+        .library-card a,
+        .library-main-action {
+            display: inline-block;
+            width: fit-content;
+            padding: 11px 16px;
+            margin-top: 14px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: var(--bg-secondary);
+            color: var(--text-primary);
+            text-decoration: none;
+            font-weight: 600;
+        }
+
+        .library-card a:hover,
+        .library-main-action:hover {
+            border-color: var(--accent);
+        }
+
+        .library-notice {
+            margin-top: 25px;
+            padding: 18px;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            background: var(--bg-card);
+        }
+
+        .library-notice h2 {
+            margin-top: 0;
+        }
+
+        .library-actions {
+            margin-top: 28px;
+        }
+
+        @media (max-width: 480px) {
+            .library-container {
+                margin-top: 24px;
+            }
+
+            .library-card {
+                padding: 18px;
+            }
+        }
+    </style>
 </head>
 
 <body>
-  <header class="site-header">
-    <h2>Hysteria's Cure</h2>
-    <nav>
-      <a href="index.html">Home</a>
-      <a href="student-dashboard.html">Dashboard</a>
-      <a href="practice.html">Practice</a>
-      <a href="towers.html">Towers</a>
-      <a href="rewards.html">Rewards</a>
-    </nav>
-  </header>
 
-  <main class="library-container">
-    <section class="library-heading">
-      <h1>Learning Library</h1>
-      <p>Organise your study resources and prepare for practice.</p>
-    </section>
+    <header class="site-header">
+        <div class="container">
+            <a href="index.html">Hysteria's Cure</a>
 
-    <section class="library-grid">
-      <article class="library-card">
-        <h2>Textbooks</h2>
-        <p>Keep the textbooks you study from together for easier access.</p>
-        <button type="button" onclick="showLibraryMessage()">
-          View Textbooks
-        </button>
-      </article>
+            <nav>
+                <a href="student-dashboard.html">Dashboard</a>
+                <a href="practice.html">Practice</a>
+                <a href="materials.html">My Materials</a>
+            </nav>
+        </div>
+    </header>
 
-      <article class="library-card">
-        <h2>Past Questions</h2>
-        <p>Prepare past-question materials for revision and practice.</p>
-        <button type="button" onclick="showLibraryMessage()">
-          View Past Questions
-        </button>
-      </article>
+    <main class="library-container">
 
-      <article class="library-card">
-        <h2>Study Notes</h2>
-        <p>Organise notes by subject and topic as the library develops.</p>
-        <button type="button" onclick="showLibraryMessage()">
-          View Study Notes
-        </button>
-      </article>
-    </section>
+        <section class="library-heading">
+            <h1>Learning Library</h1>
 
-    <section class="upload-area">
-      <h2>Add Study Materials</h2>
-      <p>
-        Select textbooks, past questions or notes from your device.
-        This first version only previews selected filenames;
-        it does not upload or process the files.
-      </p>
+            <p>
+                Your central place for accessing and organising
+                the resources that support your learning.
+                Choose a category to manage your materials.
+            </p>
+        </section>
 
-      <label for="study-files">Choose files</label>
-      <p>
-        <input
-          id="study-files"
-          type="file"
-          accept=".pdf,.doc,.docx,.txt,.jpg,.jpeg,.png"
-          multiple
-        >
-      </p>
+        <section class="library-grid">
 
-      <ul id="file-list"></ul>
-      <p id="library-message" aria-live="polite"></p>
-    </section>
-  </main>
+            <article class="library-card">
+                <h2>Textbooks</h2>
 
-  <script>
-    function showLibraryMessage() {
-      document.getElementById("library-message").textContent =
-        "Library categories will be connected to your saved materials in a later update.";
-    }
+                <p>
+                    Keep your textbooks organised by subject.
+                    Access the resources you use to understand
+                    concepts and study different topics.
+                </p>
 
-    const fileInput = document.getElementById("study-files");
-    const fileList = document.getElementById("file-list");
+                <a href="materials.html#textbooks">
+                    Open Textbooks
+                </a>
+            </article>
 
-    fileInput.addEventListener("change", function () {
-      fileList.replaceChildren();
+            <article class="library-card">
+                <h2>Past Questions</h2>
 
-      for (const file of fileInput.files) {
-        const item = document.createElement("li");
-        item.textContent = file.name;
-        fileList.appendChild(item);
-      }
+                <p>
+                    Organise examination materials and use
+                    past-question resources to support your
+                    revision and examination preparation.
+                </p>
 
-      document.getElementById("library-message").textContent =
-        fileInput.files.length
-          ? "Files selected locally. They have not been uploaded."
-          : "";
-    });
-  </script>
+                <a href="materials.html#past-questions">
+                    Open Past Questions
+                </a>
+            </article>
 
-  <script type="module" src="js/faction-theme.js"></script>
+            <article class="library-card">
+                <h2>Study Notes</h2>
+
+                <p>
+                    Keep your personal study notes organised
+                    by subject. Store useful explanations,
+                    summaries and revision materials.
+                </p>
+
+                <a href="materials.html#study-notes">
+                    Open Study Notes
+                </a>
+            </article>
+
+        </section>
+
+        <section class="library-notice">
+            <h2>Managing Your Resources</h2>
+
+            <p>
+                Your learning materials are managed through
+                the My Materials area. Sign in to your account
+                before uploading resources.
+            </p>
+
+            <a
+                class="library-main-action"
+                href="materials.html"
+            >
+                Open My Materials
+            </a>
+        </section>
+
+        <section class="library-actions">
+            <h2>Continue Learning</h2>
+
+            <div class="library-grid">
+
+                <article class="library-card">
+                    <h2>Practice</h2>
+
+                    <p>
+                        Test your understanding with questions
+                        from the practice engine.
+                    </p>
+
+                    <a href="practice.html">
+                        Start Practising
+                    </a>
+                </article>
+
+                <article class="library-card">
+                    <h2>Question Bank</h2>
+
+                    <p>
+                        Explore the available question collection
+                        and learning content.
+                    </p>
+
+                    <a href="question-bank.html">
+                        Open Question Bank
+                    </a>
+                </article>
+
+                <article class="library-card">
+                    <h2>Study Plan</h2>
+
+                    <p>
+                        Organise the subjects and topics
+                        you intend to study.
+                    </p>
+
+                    <a href="study-plan.html">
+                        Open Study Plan
+                    </a>
+                </article>
+
+            </div>
+        </section>
+
+    </main>
+
+    <script type="module" src="js/faction-theme.js"></script>
+
 </body>
 </html>
