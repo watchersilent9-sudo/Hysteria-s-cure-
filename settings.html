@@ -4,21 +4,21 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#11111b">
     <title>Settings | Hysteria's Cure</title>
 
     <link rel="stylesheet" href="css/style.css">
     <link rel="stylesheet" href="css/faction-themes.css">
 
     <style>
+        * { box-sizing: border-box; }
+
         .settings-container {
             width: min(850px, 92%);
-            margin: 35px auto;
+            margin: 35px auto 60px;
         }
 
-        .settings-container > p,
-        .muted {
-            color: var(--text-secondary);
-        }
+        .muted { color: var(--text-secondary); }
 
         .settings-section {
             background: var(--bg-card);
@@ -38,9 +38,7 @@
             border-bottom: 1px solid var(--border);
         }
 
-        .setting-row:last-child {
-            border-bottom: none;
-        }
+        .setting-row:last-child { border-bottom: none; }
 
         .setting-description {
             flex: 1;
@@ -52,8 +50,7 @@
             margin-bottom: 5px;
         }
 
-        .settings-container select,
-        .settings-container input[type="number"] {
+        .settings-container select {
             width: 180px;
             max-width: 100%;
             padding: 10px;
@@ -89,137 +86,349 @@
             cursor: pointer;
         }
 
+        .settings-actions button:disabled {
+            opacity: .6;
+            cursor: wait;
+        }
+
         .settings-notice {
             padding: 12px;
             border: 1px solid var(--border);
             border-radius: 8px;
             color: var(--text-secondary);
+            line-height: 1.6;
+        }
+
+        #settings-status {
+            margin-top: 15px;
+            line-height: 1.5;
         }
 
         @media (max-width: 480px) {
-            .settings-container select,
-            .settings-container input[type="number"] {
-                width: 100%;
-            }
+            .settings-container select { width: 100%; }
+            .settings-section { padding: 17px; }
         }
     </style>
 </head>
 
 <body>
-    <header class="site-header">
-        <div class="container">
-            <a href="index.html">Hysteria's Cure</a>
-            <nav>
-                <a href="student-dashboard.html">Dashboard</a>
-                <a href="profile.html">My Profile</a>
-            </nav>
-        </div>
-    </header>
 
-    <main class="settings-container">
-        <h1>Settings</h1>
-        <p>Adjust your learning experience and preferences.</p>
+<header class="site-header">
+    <div class="container">
+        <a href="index.html">Hysteria's Cure</a>
+        <nav>
+            <a href="student-dashboard.html">Dashboard</a>
+            <a href="profile.html">My Profile</a>
+        </nav>
+    </div>
+</header>
 
-        <section class="settings-section">
-            <h2>Study Preferences</h2>
+<main class="settings-container">
 
-            <div class="setting-row">
-                <div class="setting-description">
-                    <strong>Default question count</strong>
-                    <span class="muted">Choose how many questions to practise per session.</span>
-                </div>
-                <select id="question-count">
-                    <option value="5">5 questions</option>
-                    <option value="10" selected>10 questions</option>
-                    <option value="15">15 questions</option>
-                    <option value="20">20 questions</option>
-                    <option value="30">30 questions</option>
-                </select>
+    <h1>Settings</h1>
+    <p class="muted">
+        Manage your study experience and personal preferences.
+    </p>
+
+    <section class="settings-section">
+        <h2>Study Preferences</h2>
+
+        <div class="setting-row">
+            <div class="setting-description">
+                <strong>Default question count</strong>
+                <span class="muted">
+                    Your preferred number of questions per practice session.
+                </span>
             </div>
 
-            <div class="setting-row">
-                <div class="setting-description">
-                    <strong>Study session length</strong>
-                    <span class="muted">Your preferred study-session duration.</span>
-                </div>
-                <select id="session-length">
-                    <option value="15">15 minutes</option>
-                    <option value="25" selected>25 minutes</option>
-                    <option value="40">40 minutes</option>
-                    <option value="60">60 minutes</option>
-                </select>
-            </div>
-
-            <div class="setting-row">
-                <div class="setting-description">
-                    <strong>Show explanations</strong>
-                    <span class="muted">Prefer to see explanations after answering questions.</span>
-                </div>
-                <input type="checkbox" id="show-explanations" checked>
-            </div>
-        </section>
-
-        <section class="settings-section">
-            <h2>Reminders</h2>
-
-            <div class="setting-row">
-                <div class="setting-description">
-                    <strong>Study reminders</strong>
-                    <span class="muted">Your preference for study reminders.</span>
-                </div>
-                <input type="checkbox" id="study-reminders">
-            </div>
-
-            <div class="setting-row">
-                <div class="setting-description">
-                    <strong>Weekly progress summary</strong>
-                    <span class="muted">Your preference for a weekly learning summary.</span>
-                </div>
-                <input type="checkbox" id="weekly-summary" checked>
-            </div>
-        </section>
-
-        <section class="settings-section">
-            <h2>Account</h2>
-
-            <div class="setting-row">
-                <div class="setting-description">
-                    <strong>Profile</strong>
-                    <span class="muted">Manage your display name and faction.</span>
-                </div>
-                <a href="profile.html">Open Profile</a>
-            </div>
-
-            <div class="setting-row">
-                <div class="setting-description">
-                    <strong>Learning level</strong>
-                    <span class="muted">Review your current level and advancement requirements.</span>
-                </div>
-                <a href="levels.html">View Levels</a>
-            </div>
-        </section>
-
-        <p class="settings-notice">
-            Preferences currently apply only to this page while it is open.
-            Saving and restoring them across sessions will be implemented later.
-            Reminder controls do not send notifications yet.
-        </p>
-
-        <div class="settings-actions">
-            <button type="button" id="save-settings">Save Preferences</button>
-            <a href="student-dashboard.html">Back to Dashboard</a>
+            <select id="question-count">
+                <option value="5">5 questions</option>
+                <option value="10">10 questions</option>
+                <option value="15">15 questions</option>
+                <option value="20">20 questions</option>
+                <option value="30">30 questions</option>
+            </select>
         </div>
 
-        <p id="settings-status" class="muted" role="status"></p>
-    </main>
+        <div class="setting-row">
+            <div class="setting-description">
+                <strong>Study session length</strong>
+                <span class="muted">
+                    Your preferred study-session duration.
+                </span>
+            </div>
 
-    <script type="module" src="js/faction-theme.js"></script>
+            <select id="session-length">
+                <option value="15">15 minutes</option>
+                <option value="25">25 minutes</option>
+                <option value="40">40 minutes</option>
+                <option value="60">60 minutes</option>
+            </select>
+        </div>
 
-    <script>
-        document.getElementById("save-settings").addEventListener("click", () => {
-            document.getElementById("settings-status").textContent =
-                "The preferences are selected, but permanent saving has not been implemented yet.";
-        });
-    </script>
+        <div class="setting-row">
+            <div class="setting-description">
+                <strong>Show explanations</strong>
+                <span class="muted">
+                    Prefer to see explanations after answering questions.
+                </span>
+            </div>
+
+            <input type="checkbox" id="show-explanations">
+        </div>
+    </section>
+
+    <section class="settings-section">
+        <h2>Reminders</h2>
+
+        <div class="setting-row">
+            <div class="setting-description">
+                <strong>Study reminders</strong>
+                <span class="muted">
+                    Save your preference for study reminders.
+                </span>
+            </div>
+
+            <input type="checkbox" id="study-reminders">
+        </div>
+
+        <div class="setting-row">
+            <div class="setting-description">
+                <strong>Weekly progress summary</strong>
+                <span class="muted">
+                    Save your preference for weekly learning summaries.
+                </span>
+            </div>
+
+            <input type="checkbox" id="weekly-summary">
+        </div>
+    </section>
+
+    <section class="settings-section">
+        <h2>Account</h2>
+
+        <div class="setting-row">
+            <div class="setting-description">
+                <strong>Profile</strong>
+                <span class="muted">
+                    Manage your display name and faction.
+                </span>
+            </div>
+
+            <a href="profile.html">Open Profile</a>
+        </div>
+
+        <div class="setting-row">
+            <div class="setting-description">
+                <strong>Learning level</strong>
+                <span class="muted">
+                    Review your current level and advancement requirements.
+                </span>
+            </div>
+
+            <a href="levels.html">View Levels</a>
+        </div>
+    </section>
+
+    <p class="settings-notice">
+        Your preferences are saved to your account and can be restored
+        when you sign in on another device. Reminder and weekly-summary
+        settings are saved preferences; automatic notifications and
+        scheduled summaries are not yet activated.
+    </p>
+
+    <div class="settings-actions">
+        <button type="button" id="save-settings" disabled>
+            Save Preferences
+        </button>
+
+        <a href="student-dashboard.html">Back to Dashboard</a>
+    </div>
+
+    <p id="settings-status" class="muted" role="status" aria-live="polite">
+        Loading your settings...
+    </p>
+
+</main>
+
+<script type="module" src="js/faction-theme.js"></script>
+
+<script type="module">
+    import { auth, database } from "./js/firebase-client.js";
+
+    import {
+        onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/13.0.0/firebase-auth.js";
+
+    import {
+        ref,
+        get,
+        set
+    } from "https://www.gstatic.com/firebasejs/13.0.0/firebase-database.js";
+
+    const questionCount = document.getElementById("question-count");
+    const sessionLength = document.getElementById("session-length");
+    const showExplanations = document.getElementById("show-explanations");
+    const studyReminders = document.getElementById("study-reminders");
+    const weeklySummary = document.getElementById("weekly-summary");
+
+    const saveButton = document.getElementById("save-settings");
+    const status = document.getElementById("settings-status");
+
+    const DEFAULT_SETTINGS = {
+        questionCount: 10,
+        sessionLength: 25,
+        showExplanations: true,
+        studyReminders: false,
+        weeklySummary: true
+    };
+
+    const VALID_QUESTION_COUNTS = [5, 10, 15, 20, 30];
+    const VALID_SESSION_LENGTHS = [15, 25, 40, 60];
+
+    let currentUser = null;
+    let settingsLoaded = false;
+
+    function showStatus(message) {
+        status.textContent = message;
+    }
+
+    function applySettings(settings = {}) {
+        const count = Number(settings.questionCount);
+        const duration = Number(settings.sessionLength);
+
+        questionCount.value = String(
+            VALID_QUESTION_COUNTS.includes(count)
+                ? count
+                : DEFAULT_SETTINGS.questionCount
+        );
+
+        sessionLength.value = String(
+            VALID_SESSION_LENGTHS.includes(duration)
+                ? duration
+                : DEFAULT_SETTINGS.sessionLength
+        );
+
+        showExplanations.checked =
+            typeof settings.showExplanations === "boolean"
+                ? settings.showExplanations
+                : DEFAULT_SETTINGS.showExplanations;
+
+        studyReminders.checked =
+            typeof settings.studyReminders === "boolean"
+                ? settings.studyReminders
+                : DEFAULT_SETTINGS.studyReminders;
+
+        weeklySummary.checked =
+            typeof settings.weeklySummary === "boolean"
+                ? settings.weeklySummary
+                : DEFAULT_SETTINGS.weeklySummary;
+    }
+
+    function collectSettings() {
+        return {
+            questionCount: Number(questionCount.value),
+            sessionLength: Number(sessionLength.value),
+            showExplanations: showExplanations.checked,
+            studyReminders: studyReminders.checked,
+            weeklySummary: weeklySummary.checked,
+            updatedAt: Date.now()
+        };
+    }
+
+    async function loadSettings(user) {
+        currentUser = user;
+        settingsLoaded = false;
+        saveButton.disabled = true;
+
+        try {
+            const settingsRef = ref(
+                database,
+                `users/${user.uid}/settings`
+            );
+
+            const snapshot = await get(settingsRef);
+
+            applySettings(
+                snapshot.exists() ? snapshot.val() : DEFAULT_SETTINGS
+            );
+
+            settingsLoaded = true;
+            saveButton.disabled = false;
+
+            showStatus(
+                snapshot.exists()
+                    ? "Your saved preferences have been loaded."
+                    : "Default preferences loaded. You can now save your own settings."
+            );
+
+        } catch (error) {
+            console.error("Settings loading error:", error);
+
+            applySettings(DEFAULT_SETTINGS);
+
+            showStatus(
+                "Could not load your saved settings. " +
+                "Please check your connection and try again. " +
+                (error.code || "")
+            );
+        }
+    }
+
+    onAuthStateChanged(auth, async user => {
+        if (!user) {
+            window.location.replace("login.html");
+            return;
+        }
+
+        await loadSettings(user);
+    });
+
+    saveButton.addEventListener("click", async () => {
+        if (!currentUser || !settingsLoaded) {
+            showStatus("Your account settings are not ready yet.");
+            return;
+        }
+
+        const settings = collectSettings();
+
+        if (!VALID_QUESTION_COUNTS.includes(settings.questionCount)) {
+            showStatus("Please select a valid question count.");
+            return;
+        }
+
+        if (!VALID_SESSION_LENGTHS.includes(settings.sessionLength)) {
+            showStatus("Please select a valid session length.");
+            return;
+        }
+
+        saveButton.disabled = true;
+        saveButton.textContent = "Saving...";
+        showStatus("Saving your preferences...");
+
+        try {
+            await set(
+                ref(database, `users/${currentUser.uid}/settings`),
+                settings
+            );
+
+            showStatus("Your preferences have been saved successfully.");
+
+        } catch (error) {
+            console.error("Settings save error:", error);
+
+            showStatus(
+                "Could not save your preferences. " +
+                "Please check your connection and database rules. " +
+                (error.code || "")
+            );
+
+        } finally {
+            saveButton.disabled = false;
+            saveButton.textContent = "Save Preferences";
+        }
+    });
+</script>
+
 </body>
 </html>
