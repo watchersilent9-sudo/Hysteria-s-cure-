@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -18,9 +19,7 @@
       --accent: var(--accent-bright, #c6a7ff);
     }
 
-    * {
-      box-sizing: border-box;
-    }
+    * { box-sizing: border-box; }
 
     body {
       margin: 0;
@@ -40,14 +39,8 @@
       background: var(--bg-secondary, var(--background));
     }
 
-    .brand {
-      font-weight: 800;
-      font-size: 1.05rem;
-    }
-
-    .brand span {
-      color: var(--accent);
-    }
+    .brand { font-weight: 800; font-size: 1.05rem; }
+    .brand span { color: var(--accent); }
 
     button, .action {
       border: 0;
@@ -58,13 +51,17 @@
       cursor: pointer;
       text-decoration: none;
       display: inline-block;
-      transition: background-color 0.2s ease, color 0.2s ease;
     }
 
     button {
       background: var(--bg-secondary, #38334d);
       color: var(--text);
       border: 1px solid var(--border);
+    }
+
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
     }
 
     .action {
@@ -90,13 +87,9 @@
       margin-bottom: 24px;
     }
 
-    h1, h2, h3 {
-      margin-top: 0;
-    }
+    h1, h2, h3 { margin-top: 0; }
 
-    .form-group {
-      margin-bottom: 16px;
-    }
+    .form-group { margin-bottom: 16px; }
 
     label {
       display: block;
@@ -124,6 +117,7 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 12px;
       background: var(--panel);
       border: 1px solid var(--border);
       border-radius: 12px;
@@ -158,9 +152,7 @@
       cursor: pointer;
     }
 
-    .question-option input {
-      width: auto;
-    }
+    .question-option input { width: auto; }
 
     #page-message {
       padding: 14px;
@@ -170,17 +162,37 @@
       margin-bottom: 20px;
     }
 
-    [hidden] {
-      display: none !important;
+    .notice {
+      padding: 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin: 16px 0;
+      background: var(--background);
+    }
+
+    [hidden] { display: none !important; }
+
+    @media (max-width: 600px) {
+      header { padding: 14px; }
+      .brand { font-size: 0.85rem; }
+      main { margin: 24px auto; }
+      .panel { padding: 18px; }
+      .exam-header-bar { top: 6px; }
     }
   </style>
 </head>
 
 <body>
   <header>
-    <div class="brand">HYSTERIA'S <span>CURE</span> — <span>EXAM MODE</span></div>
+    <div class="brand">
+      HYSTERIA'S <span>CURE</span> — <span>EXAM MODE</span>
+    </div>
+
     <div>
-      <a class="action" href="student-dashboard.html" style="padding: 8px 14px; font-size: 0.85rem; margin-right: 10px;">Dashboard</a>
+      <a class="action" href="student-dashboard.html"
+         style="padding:8px 14px;font-size:.85rem;margin-right:10px;">
+        Dashboard
+      </a>
       <button id="logout-button" type="button">Log out</button>
     </div>
   </header>
@@ -190,166 +202,461 @@
       Checking authentication...
     </p>
 
-    <!-- SETUP VIEW -->
     <section id="exam-setup" class="panel" hidden>
-      <h2>Configure Examination</h2>
-      <p class="muted">Test your knowledge under time constraints. No instant feedback until submission.</p>
-      
-      <div class="form-group">
-        <label for="exam-subject">Subject (Leave blank for all)</label>
-        <input type="text" id="exam-subject" placeholder="e.g. Mathematics, Science">
+      <h2 id="setup-title">Configure Examination</h2>
+
+      <p id="setup-description" class="muted">
+        Test your knowledge under time constraints. No instant feedback until submission.
+      </p>
+
+      <div id="normal-exam-settings">
+        <div class="form-group">
+          <label for="exam-subject">Subject (Leave blank for all)</label>
+          <input type="text" id="exam-subject"
+                 placeholder="e.g. Mathematics, Biology">
+        </div>
+
+        <div class="form-group">
+          <label for="exam-count">Number of Questions</label>
+          <select id="exam-count">
+            <option value="5">5 Questions</option>
+            <option value="10" selected>10 Questions</option>
+            <option value="15">15 Questions</option>
+            <option value="20">20 Questions</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="exam-duration">Duration</label>
+          <select id="exam-duration">
+            <option value="3">3 Minutes (Fast)</option>
+            <option value="5" selected>5 Minutes</option>
+            <option value="10">10 Minutes</option>
+            <option value="15">15 Minutes</option>
+          </select>
+        </div>
       </div>
 
-      <div class="form-group">
-        <label for="exam-count">Number of Questions</label>
-        <select id="exam-count">
-          <option value="5">5 Questions</option>
-          <option value="10" selected>10 Questions</option>
-          <option value="15">15 Questions</option>
-          <option value="20">20 Questions</option>
-        </select>
+      <div id="advancement-exam-information" class="notice" hidden>
+        <h3>Advancement Examination</h3>
+        <p id="advancement-target"></p>
+        <p><strong>Questions:</strong> 50</p>
+        <p><strong>Pass mark:</strong> 70% (35 correct answers)</p>
+        <p><strong>Duration:</strong> 60 minutes</p>
+        <p class="muted">
+          Questions are selected from verified question-bank records.
+          All subjects are included.
+        </p>
       </div>
 
-      <div class="form-group">
-        <label for="exam-duration">Duration</label>
-        <select id="exam-duration">
-          <option value="3">3 Minutes (Fast)</option>
-          <option value="5" selected>5 Minutes</option>
-          <option value="10">10 Minutes</option>
-          <option value="15">15 Minutes</option>
-        </select>
-      </div>
-
-      <button id="start-exam-btn" class="action">Begin Examination</button>
+      <button id="start-exam-btn" class="action">
+        Begin Examination
+      </button>
     </section>
 
-    <!-- ACTIVE EXAM VIEW -->
     <div id="exam-active" hidden>
       <div class="exam-header-bar">
         <div>
-          <h3 style="margin: 0;">Timed Examination in Progress</h3>
-          <p class="muted" style="margin: 0; font-size: 0.8rem;">Answer all questions before time runs out.</p>
+          <h3 id="active-exam-title" style="margin:0;">
+            Timed Examination in Progress
+          </h3>
+          <p id="active-exam-description" class="muted"
+             style="margin:0;font-size:.8rem;">
+            Answer all questions before time runs out.
+          </p>
         </div>
         <div id="timer-display" class="timer">05:00</div>
       </div>
 
       <div id="exam-questions-container"></div>
 
-      <button id="submit-exam-btn" class="action" style="width: 100%; margin-top: 20px; padding: 16px; font-size: 1.1rem;">Submit Exam</button>
+      <button id="submit-exam-btn" class="action"
+              style="width:100%;margin-top:20px;padding:16px;font-size:1.1rem;">
+        Submit Exam
+      </button>
     </div>
 
-    <!-- RESULTS VIEW -->
     <section id="exam-results" class="panel" hidden>
       <h2>Examination Complete</h2>
       <div id="results-summary"></div>
-      <div style="display: flex; gap: 12px; margin-top: 20px;">
-        <button id="retake-exam-btn" class="action">Take Another Exam</button>
-        <a href="student-dashboard.html" class="action" style="background: var(--bg-secondary); text-align: center;">Return to Dashboard</a>
+
+      <div style="display:flex;gap:12px;margin-top:20px;flex-wrap:wrap;">
+        <button id="retake-exam-btn" class="action">
+          Take Another Exam
+        </button>
+
+        <a href="student-dashboard.html" class="action"
+           style="background:var(--bg-secondary);text-align:center;">
+          Return to Dashboard
+        </a>
       </div>
     </section>
   </main>
 
   <script type="module">
     import { auth, database } from "./js/firebase-client.js";
-    import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/13.0.0/firebase-auth.js";
-    import { ref, set } from "https://www.gstatic.com/firebasejs/13.0.0/firebase-database.js";
-    import { selectPracticeSetAsync } from "./js/question-selector.js";
+
+    import {
+      onAuthStateChanged,
+      signOut
+    } from "https://www.gstatic.com/firebasejs/13.0.0/firebase-auth.js";
+
+    import {
+      ref,
+      get,
+      set,
+      runTransaction
+    } from "https://www.gstatic.com/firebasejs/13.0.0/firebase-database.js";
+
+    import {
+      selectPracticeSetAsync,
+      selectAdvancementExamSetAsync
+    } from "./js/question-selector.js";
+
+    const PASS_MARK = 70;
+    const ADVANCEMENT_COUNT = 50;
+    const ADVANCEMENT_DURATION = 60;
+
+    const params = new URLSearchParams(window.location.search);
+    const advancementMode = params.get("mode") === "advancement";
 
     const pageMessage = document.getElementById("page-message");
     const examSetup = document.getElementById("exam-setup");
     const examActive = document.getElementById("exam-active");
     const examResults = document.getElementById("exam-results");
-    const logoutButton = document.getElementById("logout-button");
 
+    const logoutButton = document.getElementById("logout-button");
     const startExamBtn = document.getElementById("start-exam-btn");
     const submitExamBtn = document.getElementById("submit-exam-btn");
     const retakeExamBtn = document.getElementById("retake-exam-btn");
-    const questionsContainer = document.getElementById("exam-questions-container");
+
+    const questionsContainer =
+      document.getElementById("exam-questions-container");
+
     const timerDisplay = document.getElementById("timer-display");
+
+    const normalSettings =
+      document.getElementById("normal-exam-settings");
+
+    const advancementInformation =
+      document.getElementById("advancement-exam-information");
+
+    const setupTitle = document.getElementById("setup-title");
+    const setupDescription =
+      document.getElementById("setup-description");
+
+    const advancementTarget =
+      document.getElementById("advancement-target");
 
     let currentExamQuestions = [];
     let userAnswers = {};
     let timerInterval = null;
     let timeLeftSeconds = 300;
+    let submitting = false;
+    let currentUser = null;
+    let advancementDetails = null;
 
-    onAuthStateChanged(auth, (user) => {
+    const progressionThresholds = {
+      basic: 0,
+      intermediate: 500,
+      mastery: 7500,
+      genius: 30000,
+      hell: 70000,
+      hellMastery: 100000
+    };
+
+    function getAdvancementDetails(progress = {}) {
+      const xp = Math.max(0, Number(progress.xp) || 0);
+      const level = String(progress.level || "Basic");
+      const stage = String(progress.stage || "Standard");
+
+      if (level === "Hell-Mastery") {
+        return null;
+      }
+
+      if (level === "Basic") {
+        return {
+          currentLevel: "Basic",
+          targetLevel: "Intermediate",
+          targetStage: "Standard",
+          threshold: progressionThresholds.intermediate,
+          minDifficulty: 1,
+          maxDifficulty: 2
+        };
+      }
+
+      if (level === "Intermediate") {
+        return {
+          currentLevel: "Intermediate",
+          targetLevel: "Mastery",
+          targetStage: "Standard",
+          threshold: progressionThresholds.mastery,
+          minDifficulty: 2,
+          maxDifficulty: 3
+        };
+      }
+
+      if (level === "Mastery") {
+        return {
+          currentLevel: "Mastery",
+          targetLevel: "Genius",
+          targetStage: "Standard",
+          threshold: progressionThresholds.genius,
+          minDifficulty: 3,
+          maxDifficulty: 5
+        };
+      }
+
+      if (level === "Genius" && stage !== "Hell") {
+        return {
+          currentLevel: "Genius",
+          targetLevel: "Genius",
+          targetStage: "Hell",
+          threshold: progressionThresholds.hell,
+          minDifficulty: 5,
+          maxDifficulty: 6
+        };
+      }
+
+      if (level === "Genius" && stage === "Hell") {
+        return {
+          currentLevel: "Genius",
+          targetLevel: "Hell-Mastery",
+          targetStage: "Standard",
+          threshold: progressionThresholds.hellMastery,
+          minDifficulty: 6,
+          maxDifficulty: 7
+        };
+      }
+
+      return null;
+    }
+
+    function isEligible(progress, details) {
+      return Boolean(
+        details &&
+        Number(progress.xp || 0) >= details.threshold
+      );
+    }
+
+    function getProgressRef(uid) {
+      return ref(database, `users/${uid}/progress`);
+    }
+
+    async function loadProgress() {
+      if (!currentUser) {
+        throw new Error("You must be logged in.");
+      }
+
+      const snapshot = await get(getProgressRef(currentUser.uid));
+
+      return snapshot.exists() ? snapshot.val() : {};
+    }
+
+    function showSetup() {
+      pageMessage.hidden = true;
+      examResults.hidden = true;
+      examActive.hidden = true;
+      examSetup.hidden = false;
+
+      if (advancementMode) {
+        normalSettings.hidden = true;
+        advancementInformation.hidden = false;
+
+        setupTitle.textContent = "Advancement Examination";
+        setupDescription.textContent =
+          "Prove your mastery to unlock your next official level.";
+
+        startExamBtn.textContent = "Begin Advancement Exam";
+      } else {
+        normalSettings.hidden = false;
+        advancementInformation.hidden = true;
+
+        setupTitle.textContent = "Configure Examination";
+        setupDescription.textContent =
+          "Test your knowledge under time constraints. No instant feedback until submission.";
+
+        startExamBtn.textContent = "Begin Examination";
+      }
+    }
+
+    onAuthStateChanged(auth, async user => {
       if (!user) {
         window.location.replace("login.html");
         return;
       }
-      pageMessage.hidden = true;
-      examSetup.hidden = false;
+
+      currentUser = user;
+
+      try {
+        if (advancementMode) {
+          const progress = await loadProgress();
+          advancementDetails = getAdvancementDetails(progress);
+
+          if (!advancementDetails) {
+            throw new Error(
+              "You have already reached the highest current level."
+            );
+          }
+
+          if (!isEligible(progress, advancementDetails)) {
+            throw new Error(
+              `You need ${advancementDetails.threshold.toLocaleString()} XP ` +
+              "to unlock this advancement examination."
+            );
+          }
+
+          advancementTarget.textContent =
+            `Current level: ${advancementDetails.currentLevel}` +
+            (advancementDetails.currentLevel === "Genius" &&
+             advancementDetails.targetStage === "Hell"
+              ? ` — Standard Stage. Target: Genius — Hell Stage.`
+              : advancementDetails.currentLevel === "Genius" &&
+                advancementDetails.currentStage === "Hell"
+                ? ` — Hell Stage. Target: Hell-Mastery.`
+                : `. Target: ${advancementDetails.targetLevel}.`);
+        }
+
+        showSetup();
+
+      } catch (error) {
+        pageMessage.hidden = false;
+        pageMessage.textContent = error.message;
+        examSetup.hidden = true;
+      }
     });
 
     startExamBtn.addEventListener("click", async () => {
-      const subject = document.getElementById("exam-subject").value.trim();
-      const count = Number(document.getElementById("exam-count").value);
-      const minutes = Number(document.getElementById("exam-duration").value);
+      if (!currentUser) return;
 
       startExamBtn.disabled = true;
       startExamBtn.textContent = "Loading exam set...";
 
       try {
-        currentExamQuestions = await selectPracticeSetAsync({
-          subject,
-          topic: "",
-          minDifficulty: 1,
-          maxDifficulty: 7,
-          count,
-          strategy: "random"
-        });
+        let minutes;
 
-        if (!currentExamQuestions.length) {
-          alert("No questions found matching your criteria. Try leaving subject blank.");
-          startExamBtn.disabled = false;
-          startExamBtn.textContent = "Begin Examination";
-          return;
+        if (advancementMode) {
+          const progress = await loadProgress();
+          const latestDetails = getAdvancementDetails(progress);
+
+          if (
+            !latestDetails ||
+            !isEligible(progress, latestDetails)
+          ) {
+            throw new Error(
+              "You are not currently eligible for this advancement exam."
+            );
+          }
+
+          advancementDetails = latestDetails;
+
+          currentExamQuestions =
+            await selectAdvancementExamSetAsync({
+              count: ADVANCEMENT_COUNT,
+              minDifficulty: latestDetails.minDifficulty,
+              maxDifficulty: latestDetails.maxDifficulty
+            });
+
+          if (currentExamQuestions.length !== ADVANCEMENT_COUNT) {
+            throw new Error(
+              "The advancement exam could not obtain all 50 verified questions."
+            );
+          }
+
+          minutes = ADVANCEMENT_DURATION;
+
+        } else {
+          const subject =
+            document.getElementById("exam-subject").value.trim();
+
+          const count =
+            Number(document.getElementById("exam-count").value);
+
+          minutes =
+            Number(document.getElementById("exam-duration").value);
+
+          currentExamQuestions = await selectPracticeSetAsync({
+            subject,
+            topic: "",
+            minDifficulty: 1,
+            maxDifficulty: 7,
+            count,
+            strategy: "random"
+          });
+
+          if (!currentExamQuestions.length) {
+            throw new Error(
+              "No questions found matching your criteria. Try leaving the subject blank."
+            );
+          }
         }
 
         userAnswers = {};
+        submitting = false;
+
         renderExamQuestions();
 
         examSetup.hidden = true;
         examActive.hidden = false;
 
+        document.getElementById("active-exam-title").textContent =
+          advancementMode
+            ? "Advancement Examination in Progress"
+            : "Timed Examination in Progress";
+
+        document.getElementById("active-exam-description").textContent =
+          advancementMode
+            ? "Answer all 50 questions. You need at least 35 correct answers."
+            : "Answer all questions before time runs out.";
+
         timeLeftSeconds = minutes * 60;
+        updateTimerDisplay();
         startTimer();
+
       } catch (error) {
         console.error("Failed to start exam:", error);
-        alert("Could not load exam questions.");
+        alert(error.message || "Could not load exam questions.");
+
         startExamBtn.disabled = false;
-        startExamBtn.textContent = "Begin Examination";
+        startExamBtn.textContent =
+          advancementMode
+            ? "Begin Advancement Exam"
+            : "Begin Examination";
       }
     });
 
     function renderExamQuestions() {
       questionsContainer.replaceChildren();
 
-      currentExamQuestions.forEach((q, index) => {
+      currentExamQuestions.forEach((question, index) => {
         const card = document.createElement("section");
         card.className = "panel";
 
         const title = document.createElement("h3");
-        title.textContent = `${index + 1}. ${q.question}`;
+        title.textContent = `${index + 1}. ${question.question}`;
         card.appendChild(title);
 
         const optionsDiv = document.createElement("div");
         optionsDiv.className = "question-options";
 
-        q.options.forEach((opt, optIdx) => {
+        question.options.forEach((option, optionIndex) => {
           const label = document.createElement("label");
           label.className = "question-option";
 
           const radio = document.createElement("input");
           radio.type = "radio";
           radio.name = `exam-q-${index}`;
-          radio.value = String(optIdx);
+          radio.value = String(optionIndex);
 
           radio.addEventListener("change", () => {
-            userAnswers[index] = optIdx;
+            userAnswers[index] = optionIndex;
           });
 
-          label.append(radio, document.createTextNode(` ${opt}`));
+          label.append(
+            radio,
+            document.createTextNode(` ${option}`)
+          );
+
           optionsDiv.appendChild(label);
         });
 
@@ -358,72 +665,229 @@
       });
     }
 
+    function updateTimerDisplay() {
+      const mins = Math.floor(timeLeftSeconds / 60);
+      const secs = timeLeftSeconds % 60;
+
+      timerDisplay.textContent =
+        `${String(mins).padStart(2, "0")}:` +
+        `${String(secs).padStart(2, "0")}`;
+    }
+
     function startTimer() {
       clearInterval(timerInterval);
+
       timerInterval = setInterval(() => {
         timeLeftSeconds--;
-        const mins = Math.floor(timeLeftSeconds / 60);
-        const secs = timeLeftSeconds % 60;
-        timerDisplay.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+        updateTimerDisplay();
 
         if (timeLeftSeconds <= 0) {
           clearInterval(timerInterval);
-          alert("Time is up! Submitting your exam automatically.");
-          submitExam();
+          submitExam(true);
         }
       }, 1000);
     }
 
-    async function submitExam() {
+    async function promoteStudent(details) {
+      const progressReference = getProgressRef(currentUser.uid);
+
+      const transaction = await runTransaction(
+        progressReference,
+        currentProgress => {
+          if (!currentProgress) return;
+
+          const currentDetails =
+            getAdvancementDetails(currentProgress);
+
+          if (
+            !currentDetails ||
+            !isEligible(currentProgress, currentDetails) ||
+            currentDetails.currentLevel !== details.currentLevel ||
+            currentDetails.targetLevel !== details.targetLevel ||
+            currentDetails.targetStage !== details.targetStage
+          ) {
+            return;
+          }
+
+          return {
+            ...currentProgress,
+            level: details.targetLevel,
+            stage: details.targetStage,
+            advancementEligible: false,
+            lastAdvancementAt: new Date().toISOString()
+          };
+        },
+        { applyLocally: false }
+      );
+
+      if (!transaction.committed) {
+        throw new Error(
+          "Your progress changed before promotion could be completed. Please reload your dashboard."
+        );
+      }
+
+      return transaction.snapshot.val();
+    }
+
+    async function submitExam(timeExpired = false) {
+      if (submitting || !currentExamQuestions.length) return;
+
+      submitting = true;
       clearInterval(timerInterval);
+
+      submitExamBtn.disabled = true;
+      submitExamBtn.textContent = "Submitting...";
 
       let correctCount = 0;
       const total = currentExamQuestions.length;
 
-      currentExamQuestions.forEach((q, index) => {
-        if (userAnswers[index] === q.answerIndex) {
+      currentExamQuestions.forEach((question, index) => {
+        if (userAnswers[index] === question.answerIndex) {
           correctCount++;
         }
       });
 
-      const accuracy = total > 0 ? Math.round((correctCount / total) * 100) : 0;
+      const accuracy = total > 0
+        ? Math.round((correctCount / total) * 100)
+        : 0;
 
-      // Save to Firebase
+      const passed = accuracy >= PASS_MARK;
+
       const user = auth.currentUser;
-      if (user) {
-        const examId = `exam_${Date.now()}`;
-        const examRef = ref(database, `users/${user.uid}/exams/${examId}`);
-        await set(examRef, {
+      let resultSaved = false;
+      let promoted = false;
+      let promotionError = "";
+
+      try {
+        if (!user) {
+          throw new Error("Your login session has expired.");
+        }
+
+        const examId =
+          `exam_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+
+        const examResult = {
+          mode: advancementMode ? "advancement" : "normal",
           totalQuestions: total,
           correctAnswers: correctCount,
           accuracy,
-          submittedAt: new Date().toISOString()
-        }).catch(err => console.error("Failed to save exam result:", err));
+          passed,
+          submittedAt: new Date().toISOString(),
+          timeExpired: Boolean(timeExpired)
+        };
+
+        if (advancementMode && advancementDetails) {
+          examResult.currentLevel = advancementDetails.currentLevel;
+          examResult.targetLevel = advancementDetails.targetLevel;
+          examResult.targetStage = advancementDetails.targetStage;
+        }
+
+        await set(
+          ref(database, `users/${user.uid}/exams/${examId}`),
+          examResult
+        );
+
+        resultSaved = true;
+
+        if (
+          advancementMode &&
+          passed &&
+          total === ADVANCEMENT_COUNT &&
+          correctCount >= 35
+        ) {
+          try {
+            await promoteStudent(advancementDetails);
+            promoted = true;
+          } catch (error) {
+            console.error("Promotion failed:", error);
+            promotionError = error.message;
+          }
+        }
+
+      } catch (error) {
+        console.error("Failed to save exam result:", error);
+        promotionError =
+          "Your exam result could not be saved. Please contact support before attempting another advancement exam.";
       }
 
-      // Display results view
       const summary = document.getElementById("results-summary");
-      summary.innerHTML = `
-        <p><strong>Score:</strong> ${correctCount} / ${total}</p>
-        <p><strong>Accuracy:</strong> ${accuracy}%</p>
-        <p class="muted">${accuracy >= 70 ? "Fantastic performance! You passed the examination." : "Keep studying and review your mistake bank to improve."}</p>
-      `;
+      summary.replaceChildren();
+
+      function addResultLine(text, className = "") {
+        const paragraph = document.createElement("p");
+        paragraph.textContent = text;
+        if (className) paragraph.className = className;
+        summary.appendChild(paragraph);
+      }
+
+      addResultLine(`Score: ${correctCount} / ${total}`);
+      addResultLine(`Accuracy: ${accuracy}%`);
+
+      if (advancementMode) {
+        if (!resultSaved) {
+          addResultLine(
+            promotionError || "The exam result could not be saved.",
+            "muted"
+          );
+        } else if (promoted) {
+          addResultLine(
+            `Congratulations! You have passed and advanced to ${advancementDetails.targetLevel}` +
+            (advancementDetails.targetStage === "Hell"
+              ? " — Hell Stage."
+              : "."),
+            "muted"
+          );
+        } else if (passed && promotionError) {
+          addResultLine(
+            `You passed the exam, but your official promotion was not completed: ${promotionError}`,
+            "muted"
+          );
+        } else {
+          addResultLine(
+            "You did not pass this advancement examination. Your official level remains unchanged.",
+            "muted"
+          );
+        }
+      } else {
+        addResultLine(
+          accuracy >= PASS_MARK
+            ? "Fantastic performance! You passed the examination."
+            : "Keep studying and review your mistake bank to improve.",
+          "muted"
+        );
+      }
 
       examActive.hidden = true;
       examResults.hidden = false;
+
+      submitExamBtn.disabled = false;
+      submitExamBtn.textContent = "Submit Exam";
     }
 
     submitExamBtn.addEventListener("click", () => {
       if (confirm("Are you sure you want to submit your exam?")) {
-        submitExam();
+        submitExam(false);
       }
     });
 
     retakeExamBtn.addEventListener("click", () => {
+      clearInterval(timerInterval);
+
+      currentExamQuestions = [];
+      userAnswers = {};
+      submitting = false;
+
       examResults.hidden = true;
-      examSetup.hidden = false;
+      examActive.hidden = true;
+
       startExamBtn.disabled = false;
-      startExamBtn.textContent = "Begin Examination";
+      submitExamBtn.disabled = false;
+
+      if (advancementMode) {
+        window.location.reload();
+      } else {
+        showSetup();
+      }
     });
 
     logoutButton.addEventListener("click", async () => {
@@ -431,6 +895,7 @@
       window.location.replace("login.html");
     });
   </script>
+
   <script type="module" src="js/faction-theme.js"></script>
 </body>
 </html>
