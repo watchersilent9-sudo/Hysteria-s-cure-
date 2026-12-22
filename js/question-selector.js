@@ -1,8 +1,16 @@
+
 /*
  * Hysteria's Cure — Firebase-first question selector
- * Verified Firebase questions take priority.
- * Local sample questions are used only when Firebase
- * is unavailable or has no usable verified questions.
+ *
+ * Normal practice:
+ * - Verified Firebase questions take priority.
+ * - Local catalogue remains the fallback.
+ *
+ * Advancement exams:
+ * - Verified Firebase questions ONLY.
+ * - Exactly 50 questions required.
+ * - No local fallback.
+ * - Throws an error if 50 eligible questions are unavailable.
  */
 
 import { questionCatalogue } from "./question-catalogue.js";
@@ -14,6 +22,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/13.0.0/firebase-database.js";
 
 const FIREBASE_TIMEOUT_MS = 7000;
+const ADVANCEMENT_EXAM_COUNT = 50;
 
 function normalize(value) {
   return String(value ?? "").trim().toLowerCase();
@@ -91,6 +100,32 @@ function getVerifiedRemoteQuestions(records) {
     })
     .filter(Boolean)
     .filter(isUsableQuestion);
+}
+
+async function fetchVerifiedRemoteQuestions() {
+  const snapshot = await new Promise((resolve, reject) => {
+    const timeoutId = setTimeout(() => {
+      reject(
+        new Error("Firebase question-bank request timed out.")
+      );
+    }, FIREBASE_TIMEOUT_MS);
+
+    get(ref(database, "questionBank"))
+      .then(result => {
+        clearTimeout(timeoutId);
+        resolve(result);
+      })
+      .catch(error => {
+        clearTimeout(timeoutId);
+        reject(error);
+      });
+  });
+
+  if (!snapshot.exists()) {
+    return [];
+  }
+
+  return getVerifiedRemoteQuestions(snapshot.val());
 }
 
 function validateOptions(options = {}) {
@@ -196,35 +231,15 @@ export function selectPracticeSet(options = {}) {
 }
 
 /**
- * Firebase-first question loading.
+ * Firebase-first question loading for normal practice.
  * Only verified Firebase questions are accepted.
+ * Local fallback is preserved.
  */
 export async function selectPracticeSetAsync(options = {}) {
   let remoteQuestions = [];
 
   try {
-    const snapshot = await new Promise((resolve, reject) => {
-      const timeoutId = setTimeout(() => {
-        reject(
-          new Error("Firebase question-bank request timed out.")
-        );
-      }, FIREBASE_TIMEOUT_MS);
-
-      get(ref(database, "questionBank"))
-        .then(result => {
-          clearTimeout(timeoutId);
-          resolve(result);
-        })
-        .catch(error => {
-          clearTimeout(timeoutId);
-          reject(error);
-        });
-    });
-
-    if (snapshot.exists()) {
-      remoteQuestions = getVerifiedRemoteQuestions(snapshot.val());
-    }
-
+    remoteQuestions = await fetchVerifiedRemoteQuestions();
   } catch (error) {
     console.warn(
       "Firebase question bank unavailable. Using local fallback:",
@@ -241,6 +256,86 @@ export async function selectPracticeSetAsync(options = {}) {
   );
 
   return selectFromQuestions(getLocalQuestions(), options);
+}
+
+/**
+ * STRICT ADVANCEMENT EXAM SELECTOR
+ *
+ * Requirements:
+ * - Exactly 50 questions.
+ * - Verified Firebase questionBank records only.
+ * - No local catalogue fallback.
+ * - Fails if fewer than 50 eligible questions exist.
+ */
+export async function selectAdvancementExamSetAsync(options = {}) {
+  const requestedCount = Number(
+    options.count ?? ADVANCEMENT_EXAM_COUNT
+  );
+
+  if (requestedCount !== ADVANCEMENT_EXAM_COUNT) {
+    throw new Error(
+      "Advancement exams must contain exactly 50 questions."
+    );
+  }
+
+  const minDifficulty = Number(options.minDifficulty ?? 1);
+  const maxDifficulty = Number(options.maxDifficulty ?? 7);
+
+  if (
+    !Number.isInteger(minDifficulty) ||
+    !Number.isInteger(maxDifficulty) ||
+    minDifficulty < 1 ||
+    maxDifficulty > 7 ||
+    minDifficulty > maxDifficulty
+  ) {
+    throw new Error(
+      "The advancement exam difficulty range is invalid."
+    );
+  }
+
+  let remoteQuestions;
+
+  try {
+    remoteQuestions = await fetchVerifiedRemoteQuestions();
+  } catch (error) {
+    console.error(
+      "Could not load verified advancement exam questions:",
+      error
+    );
+
+    throw new Error(
+      "The verified question bank could not be reached. Please try again later."
+    );
+  }
+
+  const eligibleQuestions = selectFromQuestions(
+    remoteQuestions,
+    {
+      subject: options.subject || "",
+      topic: "",
+      minDifficulty,
+      maxDifficulty,
+      count: ADVANCEMENT_EXAM_COUNT,
+      strategy: "random",
+      types: ["multiple-choice"]
+    }
+  );
+
+  if (eligibleQuestions.length < ADVANCEMENT_EXAM_COUNT) {
+    throw new Error(
+      `Not enough verified questions for this advancement exam. ` +
+      `Only ${eligibleQuestions.length} eligible questions are available; ` +
+      `50 are required. No exam has been started.`
+    );
+  }
+
+  if (eligibleQuestions.length !== ADVANCEMENT_EXAM_COUNT) {
+    throw new Error(
+      "The advancement exam question count is invalid."
+    );
+  }
+
+  return eligibleQuestions;
 }
 
 /**
