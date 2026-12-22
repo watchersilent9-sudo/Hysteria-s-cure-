@@ -38,6 +38,7 @@
             border-radius: 12px;
             text-decoration: none;
             color: var(--text-primary);
+            transition: border-color .2s ease, transform .2s ease;
         }
 
         .page-card h3 {
@@ -46,6 +47,7 @@
 
         .page-card:hover {
             border-color: var(--accent);
+            transform: translateY(-2px);
         }
 
         .directory-note {
@@ -53,6 +55,17 @@
             border: 1px solid var(--border);
             border-radius: 10px;
             color: var(--text-secondary);
+            line-height: 1.6;
+        }
+
+        .advancement-card {
+            border-color: var(--accent);
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                transition: none !important;
+            }
         }
     </style>
 </head>
@@ -74,6 +87,7 @@
 
         <section class="directory-section">
             <h2>Learning</h2>
+
             <div class="page-grid">
                 <a class="page-card" href="student-dashboard.html">
                     <h3>Student Dashboard</h3>
@@ -92,7 +106,13 @@
 
                 <a class="page-card" href="exam.html">
                     <h3>Exams</h3>
-                    <p>Access the exam interface.</p>
+                    <p>Take regular examinations.</p>
+                </a>
+
+                <a class="page-card advancement-card"
+                   href="exam.html?mode=advancement">
+                    <h3>Advancement Examination</h3>
+                    <p>Take the 50-question examination required to advance to your next level when eligible.</p>
                 </a>
 
                 <a class="page-card" href="question-bank.html">
@@ -127,18 +147,19 @@
 
                 <a class="page-card" href="levels.html">
                     <h3>Levels</h3>
-                    <p>Review learning levels and advancement.</p>
+                    <p>Review learning levels and advancement requirements.</p>
                 </a>
 
                 <a class="page-card" href="rewards.html">
                     <h3>Rewards</h3>
-                    <p>View points and planned rewards.</p>
+                    <p>View points and available reward features.</p>
                 </a>
             </div>
         </section>
 
         <section class="directory-section">
             <h2>Account</h2>
+
             <div class="page-grid">
                 <a class="page-card" href="profile.html">
                     <h3>My Profile</h3>
@@ -164,28 +185,35 @@
 
         <section class="directory-section">
             <h2>Administration</h2>
+
             <div class="page-grid">
                 <a class="page-card" href="admin.html">
+                    <h3>Admin Panel</h3>
+                    <p>Manage achievements, learning resources and administration tools.</p>
+                </a>
+
+                <a class="page-card" href="admin-dashboard">
                     <h3>Admin Dashboard</h3>
-                    <p>Administration overview.</p>
+                    <p>Monitor platform statistics, student activity and database health.</p>
                 </a>
 
                 <a class="page-card" href="admin-materials.html">
                     <h3>Materials Management</h3>
-                    <p>Prepare questions and learning resources.</p>
+                    <p>Manage learning materials and textbook resources.</p>
                 </a>
 
                 <a class="page-card" href="admin-users.html">
                     <h3>User Management</h3>
-                    <p>Plan student and Tower Master management.</p>
+                    <p>Manage student accounts and faction information.</p>
                 </a>
             </div>
         </section>
 
         <p class="directory-note">
-            This directory provides navigation only. Some pages are still
-            placeholders, and admin pages must be protected with secure
-            permissions before public launch.
+            This directory provides navigation only. Some features may still
+            require implementation or testing. Administration pages have
+            application-level access checks, but Firebase Database security
+            rules must independently protect sensitive data and operations.
         </p>
     </main>
 
