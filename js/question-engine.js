@@ -1,4 +1,3 @@
-
 /*
  * Hysteria's Cure — Practice Question Engine
  * Algorithm Collapse v0.3 integration.
@@ -13,6 +12,12 @@
  * - Mistake tracking
  * - Firebase progress saving
  * - Gamer Quick Duel compatibility
+ *
+ * Progression correction:
+ * - XP thresholds determine advancement exam eligibility.
+ * - XP never automatically promotes a student.
+ * - Official level and stage are preserved until an
+ *   advancement exam confirms promotion.
  *
  * UI improvements:
  * - Distraction-free in-page practice workspace
@@ -45,8 +50,6 @@ const SUPABASE_PUBLISHABLE_KEY =
 
 /*
  * Retrieves a temporary signed URL for a published question image.
- * The Edge Function verifies the student's Firebase authentication
- * and checks that the question is published before signing the image.
  */
 async function getPublishedQuestionImage(questionId) {
   if (!questionId || !auth.currentUser) {
@@ -224,70 +227,82 @@ const collapseSequences = new Map();
 
 /* -------------------------------------------------------
    PROGRESSION
+
+   IMPORTANT:
+   XP determines eligibility, NOT official promotion.
+
+   Official level and stage are supplied from the
+   student's existing Firebase progress record.
 ------------------------------------------------------- */
 
-function calculateProgression(totalXP) {
+function calculateProgression(
+  totalXP,
+  officialLevel = "Basic",
+  officialStage = "Standard"
+) {
   const xp = Math.max(0, Number(totalXP) || 0);
 
-  let level;
-  let stage;
-  let currentThreshold;
-  let nextThreshold;
+  const level = String(officialLevel || "Basic");
+  const stage = String(officialStage || "Standard");
 
-  if (xp >= progressionThresholds.hellMastery) {
-    level = "Hell-Mastery";
-    stage = "Hell-Mastery";
+  let currentThreshold = progressionThresholds.basic;
+  let nextThreshold = progressionThresholds.intermediate;
+  let nextName = "Intermediate";
+
+  if (level === "Hell-Mastery") {
     currentThreshold = progressionThresholds.hellMastery;
     nextThreshold = null;
-  } else if (xp >= progressionThresholds.hell) {
-    level = "Genius";
-    stage = "Hell";
+    nextName = null;
+
+  } else if (level === "Genius" && stage === "Hell") {
     currentThreshold = progressionThresholds.hell;
     nextThreshold = progressionThresholds.hellMastery;
-  } else if (xp >= progressionThresholds.genius) {
-    level = "Genius";
-    stage = "Standard";
+    nextName = "Hell-Mastery";
+
+  } else if (level === "Genius") {
     currentThreshold = progressionThresholds.genius;
     nextThreshold = progressionThresholds.hell;
-  } else if (xp >= progressionThresholds.mastery) {
-    level = "Mastery";
-    stage = "Standard";
+    nextName = "Genius — Hell Stage";
+
+  } else if (level === "Mastery") {
     currentThreshold = progressionThresholds.mastery;
     nextThreshold = progressionThresholds.genius;
-  } else if (xp >= progressionThresholds.intermediate) {
-    level = "Intermediate";
-    stage = "Standard";
+    nextName = "Genius";
+
+  } else if (level === "Intermediate") {
     currentThreshold = progressionThresholds.intermediate;
     nextThreshold = progressionThresholds.mastery;
-  } else {
-    level = "Basic";
-    stage = "Standard";
-    currentThreshold = progressionThresholds.basic;
-    nextThreshold = progressionThresholds.intermediate;
+    nextName = "Mastery";
   }
 
-  const xpIntoStage = xp - currentThreshold;
-  const xpRequired = nextThreshold === null
-    ? 0
-    : nextThreshold - currentThreshold;
+  const eligible =
+    nextThreshold !== null && xp >= nextThreshold;
 
   const xpToNextLevel = nextThreshold === null
     ? 0
     : Math.max(0, nextThreshold - xp);
 
+  const range = nextThreshold === null
+    ? 0
+    : nextThreshold - currentThreshold;
+
   const levelProgress = nextThreshold === null
     ? 100
     : Math.min(
         100,
-        Math.floor((xpIntoStage / xpRequired) * 100)
+        Math.floor(
+          (Math.max(0, xp - currentThreshold) / range) * 100
+        )
       );
 
   return {
     level,
     stage,
     nextLevelXP: nextThreshold,
+    nextLevelName: nextName,
     xpToNextLevel,
-    levelProgress
+    levelProgress,
+    eligible
   };
 }
 
@@ -391,7 +406,6 @@ function collapsePracticeSet(questions) {
     }
   }
 
-  // Only commit sequence numbers after the entire set passes.
   for (const [id, sequence] of pendingSequences.entries()) {
     collapseSequences.set(id, sequence);
   }
@@ -642,10 +656,6 @@ function createQuestionInterface() {
   resultsArea.hidden = true;
 }
 
-/*
- * Session mode is applied only to normal practice.
- * Quick Duel remains controlled by its own interface.
- */
 function enterPracticeWorkspace() {
   mainContainer?.classList.add("session-active");
 
@@ -986,7 +996,6 @@ function renderCurrentQuestion() {
   questionArea.replaceChildren();
   questionArea.classList.add("question-card-live");
 
-  // Progress indicator
   const progressWrap = createElement(
     "div",
     "question-progress-wrap"
@@ -1030,7 +1039,6 @@ function renderCurrentQuestion() {
 
   questionArea.appendChild(progressWrap);
 
-  // Question metadata
   const header = createElement("div", "question-header");
 
   header.appendChild(
@@ -1067,7 +1075,7 @@ function renderCurrentQuestion() {
     )
   );
 
-    questionArea.appendChild(
+  questionArea.appendChild(
     createElement(
       "h2",
       "question-text",
@@ -1075,7 +1083,6 @@ function renderCurrentQuestion() {
     )
   );
 
-  // Published question image
   if (question.image && question.id) {
     const imageContainer = createElement(
       "div",
@@ -1133,7 +1140,6 @@ function renderCurrentQuestion() {
     });
   }
 
-  // Answer options
   const optionsContainer = createElement(
     "div",
     "question-options"
@@ -1160,7 +1166,6 @@ function renderCurrentQuestion() {
 
   questionArea.appendChild(optionsContainer);
 
-  // Feedback area
   const feedback = createElement(
     "div",
     "answer-feedback"
@@ -1171,7 +1176,6 @@ function renderCurrentQuestion() {
 
   questionArea.appendChild(feedback);
 
-  // Next question
   const nextButton = createElement(
     "button",
     "next-question",
@@ -1196,7 +1200,6 @@ function renderCurrentQuestion() {
 
   questionArea.appendChild(nextButton);
 
-  // Finish session
   const finishButton = createElement(
     "button",
     "finish-practice",
@@ -1631,6 +1634,9 @@ async function savePerformanceStats(user) {
 
 /* -------------------------------------------------------
    SAVE PROGRESS TO FIREBASE
+
+   Official level and stage are preserved.
+   XP only changes eligibility and progress percentage.
 ------------------------------------------------------- */
 
 async function saveProgressToFirebase() {
@@ -1668,7 +1674,23 @@ async function saveProgressToFirebase() {
           (Number(data.xp) || 0) + sessionXP
         );
 
-        const progression = calculateProgression(newXP);
+        /*
+         * Read the official level and stage from Firebase.
+         * Do not calculate a new official level from XP.
+         */
+        const officialLevel = String(
+          data.level || "Basic"
+        );
+
+        const officialStage = String(
+          data.stage || "Standard"
+        );
+
+        const progression = calculateProgression(
+          newXP,
+          officialLevel,
+          officialStage
+        );
 
         const previousBestStreak = Math.max(
           0,
@@ -1706,11 +1728,16 @@ async function saveProgressToFirebase() {
 
           xp: newXP,
 
-          level: progression.level,
-          stage: progression.stage,
+          // Preserve official progression.
+          level: officialLevel,
+          stage: officialStage,
+
+          // These fields describe eligibility, not promotion.
           nextLevelXP: progression.nextLevelXP,
           xpToNextLevel: progression.xpToNextLevel,
           levelProgress: progression.levelProgress,
+          advancementEligible: progression.eligible,
+          nextLevelName: progression.nextLevelName,
 
           points: Math.max(
             0,
@@ -1754,6 +1781,16 @@ async function saveProgressToFirebase() {
       Number(savedProgress.dailyPracticeStreak) || 0;
 
     updateStreakDisplay();
+
+    /*
+     * Recalculate the display values using the saved official
+     * level and stage. This does not promote the student.
+     */
+    const savedProgression = calculateProgression(
+      savedProgress.xp,
+      savedProgress.level,
+      savedProgress.stage
+    );
 
     let performanceSaved = true;
 
@@ -1831,12 +1868,14 @@ async function saveProgressToFirebase() {
       performanceSaved,
 
       progression: {
-        level: savedProgress.level,
-        stage: savedProgress.stage,
+        level: savedProgression.level,
+        stage: savedProgression.stage,
         xp: savedProgress.xp,
-        nextLevelXP: savedProgress.nextLevelXP,
-        xpToNextLevel: savedProgress.xpToNextLevel,
-        levelProgress: savedProgress.levelProgress
+        nextLevelXP: savedProgression.nextLevelXP,
+        nextLevelName: savedProgression.nextLevelName,
+        xpToNextLevel: savedProgression.xpToNextLevel,
+        levelProgress: savedProgression.levelProgress,
+        eligible: savedProgression.eligible
       }
     };
 
@@ -2009,7 +2048,10 @@ async function finishSession() {
         )
       );
 
-      if (progression.stage === "Hell") {
+      if (
+        progression.level === "Genius" &&
+        progression.stage === "Hell"
+      ) {
         resultsArea.appendChild(
           createElement(
             "p",
@@ -2029,19 +2071,43 @@ async function finishSession() {
       }
 
       if (progression.nextLevelXP !== null) {
-        resultsArea.appendChild(
-          createElement(
-            "p",
-            "",
-            `${progression.xpToNextLevel.toLocaleString()} XP remaining until the next milestone.`
-          )
-        );
+        if (progression.eligible) {
+          resultsArea.appendChild(
+            createElement(
+              "p",
+              "success-msg",
+              `You have reached the XP requirement for ${progression.nextLevelName}. You are eligible to take the advancement exam. Your official level has not changed.`
+            )
+          );
+
+          const advancementLink = createElement(
+            "a",
+            "advancement-exam-link",
+            "Go to Advancement Exam"
+          );
+
+          advancementLink.href = "exam.html?mode=advancement";
+
+          advancementLink.style.display = "inline-block";
+          advancementLink.style.marginTop = "10px";
+
+          resultsArea.appendChild(advancementLink);
+
+        } else {
+          resultsArea.appendChild(
+            createElement(
+              "p",
+              "",
+              `${progression.xpToNextLevel.toLocaleString()} XP remaining before you become eligible for the ${progression.nextLevelName} advancement exam.`
+            )
+          );
+        }
 
         resultsArea.appendChild(
           createElement(
             "p",
             "hint",
-            `Progress to next milestone: ${progression.levelProgress}%`
+            `Progress towards the next advancement requirement: ${progression.levelProgress}%`
           )
         );
 
@@ -2094,7 +2160,6 @@ async function finishSession() {
       createElement("p", saveClass, saveMessage)
     );
 
-    // Subject performance summary
     if (sessionSubjectStats.size) {
       resultsArea.appendChild(
         createElement("h3", "", "Subject Performance")
@@ -2117,7 +2182,6 @@ async function finishSession() {
       }
     }
 
-    // Topic performance summary
     if (sessionTopicStats.size) {
       resultsArea.appendChild(
         createElement("h3", "", "Topic Performance")
