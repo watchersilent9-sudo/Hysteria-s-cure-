@@ -15,13 +15,7 @@
             margin: 35px auto;
         }
 
-        .page-heading {
-            margin-bottom: 25px;
-        }
-
-        .muted {
-            color: var(--text-secondary);
-        }
+        .muted { color: var(--text-secondary); }
 
         .review-summary {
             display: grid;
@@ -30,17 +24,11 @@
             margin: 24px 0;
         }
 
-        .summary-card,
-        .review-section,
-        .question-card {
+        .summary-card, .review-section, .question-card {
             background: var(--bg-card);
             border: 1px solid var(--border);
             border-radius: 14px;
             padding: 20px;
-        }
-
-        .summary-card h3 {
-            margin-top: 0;
         }
 
         .summary-value {
@@ -49,13 +37,8 @@
             font-weight: bold;
         }
 
-        .review-section {
-            margin: 20px 0;
-        }
-
-        .question-card {
-            margin: 15px 0;
-        }
+        .review-section { margin: 20px 0; }
+        .question-card { margin: 15px 0; }
 
         .question-meta {
             display: flex;
@@ -65,40 +48,60 @@
         }
 
         .question-tag {
-            display: inline-block;
             padding: 5px 9px;
             border: 1px solid var(--border);
             border-radius: 20px;
-            font-size: 0.85rem;
+            font-size: .85rem;
             color: var(--text-secondary);
         }
 
-        .answer-placeholder {
+        .answer-box {
             padding: 12px;
             border-radius: 8px;
             background: var(--bg-secondary);
             margin: 10px 0;
+            overflow-wrap: anywhere;
         }
+
+        .answer-box p { margin-bottom: 0; }
+
+        .incorrect { border-left: 4px solid #d97757; }
+        .correct { border-left: 4px solid #269b68; }
 
         .review-actions {
             display: flex;
             flex-wrap: wrap;
             gap: 12px;
-            margin-top: 22px;
+            margin-top: 18px;
         }
 
-        .review-actions a {
+        .review-actions a, .delete-mistake {
             display: inline-block;
-            padding: 11px 16px;
+            padding: 10px 15px;
             border-radius: 8px;
             border: 1px solid var(--border);
             color: var(--text-primary);
             text-decoration: none;
+            background: transparent;
+            cursor: pointer;
         }
+
+        .delete-mistake { margin-top: 12px; }
+        .delete-mistake:hover { border-color: #d97757; }
 
         .empty-state {
             padding: 22px 0;
             color: var(--text-secondary);
+        }
+
+        #review-status {
+            margin: 15px 0;
+            overflow-wrap: anywhere;
+        }
+
+        .question-text {
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
         }
     </style>
 </head>
@@ -116,7 +119,7 @@
     </header>
 
     <main class="review-container">
-        <section class="page-heading">
+        <section>
             <h1>Question Review</h1>
             <p class="muted">
                 Learn from mistakes, revisit difficult topics, and strengthen
@@ -127,62 +130,27 @@
         <section class="review-summary">
             <article class="summary-card">
                 <h3>Questions to Review</h3>
-                <div class="summary-value">—</div>
-                <p class="muted">Incorrect answers saved from practice.</p>
+                <div class="summary-value" id="mistake-count">0</div>
+                <p class="muted">Saved incorrect answers.</p>
             </article>
 
             <article class="summary-card">
                 <h3>Topics to Revisit</h3>
-                <div class="summary-value">—</div>
-                <p class="muted">Topics that need more attention.</p>
+                <div class="summary-value" id="topic-count">0</div>
+                <p class="muted">Different topics represented in your mistakes.</p>
             </article>
         </section>
 
         <section class="review-section">
             <h2>Saved Mistakes</h2>
-            <p class="muted">
-                Your saved questions will appear here once this page is
-                connected to your practice history.
-            </p>
-
-            <div class="question-card">
-                <div class="question-meta">
-                    <span class="question-tag">Subject: —</span>
-                    <span class="question-tag">Topic: —</span>
-                    <span class="question-tag">Difficulty: —</span>
-                </div>
-
-                <h3>No saved questions loaded yet</h3>
-                <p class="muted">
-                    When a question is answered incorrectly during practice,
-                    it can be stored here for later review.
-                </p>
-
-                <div class="answer-placeholder">
-                    <strong>Your answer:</strong>
-                    <p class="muted">Will appear here.</p>
-                </div>
-
-                <div class="answer-placeholder">
-                    <strong>Correct answer:</strong>
-                    <p class="muted">Will appear here.</p>
-                </div>
-
-                <div class="answer-placeholder">
-                    <strong>Explanation:</strong>
-                    <p class="muted">
-                        An explanation will help you understand the concept
-                        behind the correct answer.
-                    </p>
-                </div>
-            </div>
+            <p class="muted" id="review-status">Checking your saved questions...</p>
+            <div id="mistakes-list"></div>
         </section>
 
         <section class="review-section">
             <h2>Practise Again</h2>
             <p class="muted">
-                Once saved mistakes are connected, you'll be able to practise
-                questions from your weak topics again.
+                Revisit the subjects and topics where you need more practice.
             </p>
 
             <div class="review-actions">
@@ -193,6 +161,306 @@
             </div>
         </section>
     </main>
+
+    <script type="module">
+        import { auth, database } from "./js/firebase-client.js";
+
+        import {
+            onAuthStateChanged
+        } from "https://www.gstatic.com/firebasejs/13.0.0/firebase-auth.js";
+
+        import {
+            ref,
+            get,
+            remove
+        } from "https://www.gstatic.com/firebasejs/13.0.0/firebase-database.js";
+
+        const mistakeCount = document.getElementById("mistake-count");
+        const topicCount = document.getElementById("topic-count");
+        const mistakesList = document.getElementById("mistakes-list");
+        const reviewStatus = document.getElementById("review-status");
+
+        let currentUser = null;
+        let mistakeRecords = [];
+
+        function createElement(tag, className = "", text = "") {
+            const element = document.createElement(tag);
+
+            if (className) element.className = className;
+            if (text !== "") element.textContent = text;
+
+            return element;
+        }
+
+        function formatDate(value) {
+            if (!value) return "Date unavailable";
+
+            const date = new Date(value);
+
+            if (Number.isNaN(date.getTime())) {
+                return "Date unavailable";
+            }
+
+            return date.toLocaleString();
+        }
+
+        function getUniqueTopicCount(records) {
+            const topics = new Set();
+
+            records.forEach(record => {
+                const subject = String(record.subject || "").trim();
+                const topic = String(record.topic || "").trim();
+
+                if (subject || topic) {
+                    topics.add(`${subject.toLowerCase()}::${topic.toLowerCase()}`);
+                }
+            });
+
+            return topics.size;
+        }
+
+        function updateSummary() {
+            mistakeCount.textContent = String(mistakeRecords.length);
+            topicCount.textContent = String(
+                getUniqueTopicCount(mistakeRecords)
+            );
+        }
+
+        function renderMistakes() {
+            mistakesList.replaceChildren();
+            updateSummary();
+
+            if (!mistakeRecords.length) {
+                mistakesList.appendChild(
+                    createElement(
+                        "div",
+                        "empty-state",
+                        "You have no saved mistakes yet. Incorrect answers from completed practice sessions will appear here."
+                    )
+                );
+
+                return;
+            }
+
+            mistakeRecords.forEach(({ id, data }) => {
+                const card = createElement("article", "question-card");
+
+                const meta = createElement("div", "question-meta");
+
+                meta.appendChild(
+                    createElement("span", "question-tag",
+                        `Subject: ${data.subject || "Unknown"}`)
+                );
+
+                meta.appendChild(
+                    createElement("span", "question-tag",
+                        `Topic: ${data.topic || "Unknown"}`)
+                );
+
+                meta.appendChild(
+                    createElement("span", "question-tag",
+                        `Difficulty: ${data.difficulty || "Unknown"}`)
+                );
+
+                card.appendChild(meta);
+
+                card.appendChild(
+                    createElement(
+                        "p",
+                        "muted",
+                        `Saved: ${formatDate(data.failedAt)}`
+                    )
+                );
+
+                card.appendChild(
+                    createElement(
+                        "h3",
+                        "question-text",
+                        data.questionText || "Question text unavailable."
+                    )
+                );
+
+                if (Array.isArray(data.options) && data.options.length) {
+                    const optionsHeading = createElement("h4", "", "Answer options");
+                    card.appendChild(optionsHeading);
+
+                    const optionsList = createElement("ol");
+
+                    data.options.forEach((option, index) => {
+                        const item = createElement(
+                            "li",
+                            "",
+                            String(option ?? "")
+                        );
+
+                        if (index === Number(data.correctAnswerIndex)) {
+                            item.style.fontWeight = "bold";
+                        }
+
+                        optionsList.appendChild(item);
+                    });
+
+                    card.appendChild(optionsList);
+                }
+
+                const selectedIndex = Number(data.selectedAnswerIndex);
+                const correctIndex = Number(data.correctAnswerIndex);
+
+                const selectedAnswer =
+                    Array.isArray(data.options) &&
+                    Number.isInteger(selectedIndex)
+                        ? data.options[selectedIndex]
+                        : "Unavailable";
+
+                const correctAnswer =
+                    data.correctAnswer ||
+                    (
+                        Array.isArray(data.options) &&
+                        Number.isInteger(correctIndex)
+                            ? data.options[correctIndex]
+                            : "Unavailable"
+                    );
+
+                const selectedBox = createElement("div", "answer-box incorrect");
+                selectedBox.appendChild(
+                    createElement("strong", "", "Your answer:")
+                );
+                selectedBox.appendChild(
+                    createElement("p", "", String(selectedAnswer ?? "Unavailable"))
+                );
+                card.appendChild(selectedBox);
+
+                const correctBox = createElement("div", "answer-box correct");
+                correctBox.appendChild(
+                    createElement("strong", "", "Correct answer:")
+                );
+                correctBox.appendChild(
+                    createElement("p", "", String(correctAnswer))
+                );
+                card.appendChild(correctBox);
+
+                const explanationBox = createElement("div", "answer-box");
+                explanationBox.appendChild(
+                    createElement("strong", "", "Explanation:")
+                );
+                explanationBox.appendChild(
+                    createElement(
+                        "p",
+                        "",
+                        data.explanation || "No explanation was saved for this question."
+                    )
+                );
+                card.appendChild(explanationBox);
+
+                const deleteButton = createElement(
+                    "button",
+                    "delete-mistake",
+                    "Remove from Review"
+                );
+
+                deleteButton.type = "button";
+
+                deleteButton.addEventListener("click", async () => {
+                    if (!currentUser) return;
+
+                    const confirmed = window.confirm(
+                        "Remove this question from your saved mistakes?"
+                    );
+
+                    if (!confirmed) return;
+
+                    deleteButton.disabled = true;
+                    deleteButton.textContent = "Removing...";
+
+                    try {
+                        await remove(
+                            ref(
+                                database,
+                                `users/${currentUser.uid}/mistakes/${id}`
+                            )
+                        );
+
+                        mistakeRecords = mistakeRecords.filter(
+                            record => record.id !== id
+                        );
+
+                        renderMistakes();
+                        reviewStatus.textContent =
+                            "Question removed from your review list.";
+
+                    } catch (error) {
+                        console.error("Could not remove mistake:", error);
+
+                        deleteButton.disabled = false;
+                        deleteButton.textContent = "Remove from Review";
+
+                        reviewStatus.textContent =
+                            "Could not remove this question. Check your connection and Firebase permissions.";
+                    }
+                });
+
+                card.appendChild(deleteButton);
+                mistakesList.appendChild(card);
+            });
+        }
+
+        async function loadMistakes(user) {
+            reviewStatus.textContent = "Loading your saved mistakes...";
+            mistakesList.replaceChildren();
+
+            try {
+                const snapshot = await get(
+                    ref(database, `users/${user.uid}/mistakes`)
+                );
+
+                const savedData = snapshot.val() || {};
+
+                mistakeRecords = Object.entries(savedData)
+                    .map(([id, data]) => ({ id, data: data || {} }))
+                    .sort((a, b) => {
+                        const first = new Date(a.data.failedAt || 0).getTime();
+                        const second = new Date(b.data.failedAt || 0).getTime();
+
+                        return second - first;
+                    });
+
+                renderMistakes();
+
+                reviewStatus.textContent = mistakeRecords.length
+                    ? `${mistakeRecords.length} saved mistake(s) loaded.`
+                    : "No saved mistakes found.";
+
+            } catch (error) {
+                console.error("Failed to load mistakes:", error);
+
+                reviewStatus.textContent =
+                    "Your saved mistakes could not be loaded. Check your connection and Firebase permissions.";
+
+                mistakesList.replaceChildren();
+            }
+        }
+
+        onAuthStateChanged(auth, async user => {
+            currentUser = user;
+
+            if (!user) {
+                reviewStatus.textContent =
+                    "Please log in to view your saved mistakes.";
+
+                mistakesList.replaceChildren();
+
+                const loginLink = createElement("a", "", "Go to Login");
+                loginLink.href = "login.html";
+                mistakesList.appendChild(loginLink);
+
+                mistakeCount.textContent = "0";
+                topicCount.textContent = "0";
+                return;
+            }
+
+            await loadMistakes(user);
+        });
+    </script>
 
     <script type="module" src="js/faction-theme.js"></script>
 </body>
