@@ -11,22 +11,15 @@
     <link rel="stylesheet" href="css/faction-themes.css">
 
     <style>
-        * {
-            box-sizing: border-box;
-        }
+        * { box-sizing: border-box; }
 
         .profile-container {
             width: min(850px, 92%);
             margin: 35px auto 60px;
         }
 
-        .profile-heading {
-            margin-bottom: 25px;
-        }
-
-        .muted {
-            color: var(--text-secondary);
-        }
+        .profile-heading { margin-bottom: 25px; }
+        .muted { color: var(--text-secondary); }
 
         .profile-card,
         .profile-section {
@@ -51,9 +44,7 @@
             margin-bottom: 15px;
         }
 
-        .profile-field {
-            margin: 18px 0;
-        }
+        .profile-field { margin: 18px 0; }
 
         .profile-field label {
             display: block;
@@ -72,9 +63,7 @@
             font: inherit;
         }
 
-        .profile-field input:disabled {
-            opacity: .75;
-        }
+        .profile-field input:disabled { opacity: .75; }
 
         .profile-actions {
             display: flex;
@@ -116,335 +105,339 @@
             line-height: 1.5;
         }
 
-        #profile-message:empty {
-            display: none;
-        }
+        #profile-message:empty { display: none; }
 
         @media (max-width: 520px) {
             .profile-card,
-            .profile-section {
-                padding: 17px;
-            }
+            .profile-section { padding: 17px; }
         }
     </style>
 </head>
 
 <body>
 
-    <header class="site-header">
-        <div class="container">
-            <a href="index.html">Hysteria's Cure</a>
+<header class="site-header">
+    <div class="container">
+        <a href="index.html">Hysteria's Cure</a>
 
-            <nav>
-                <a href="student-dashboard.html">Dashboard</a>
-                <a href="towers.html">Towers</a>
-                <a href="progress.html">Progress</a>
-            </nav>
+        <nav>
+            <a href="student-dashboard.html">Dashboard</a>
+            <a href="towers.html">Towers</a>
+            <a href="progress.html">Progress</a>
+        </nav>
+    </div>
+</header>
+
+<main class="profile-container">
+
+    <section class="profile-heading">
+        <h1>My Profile</h1>
+        <p class="muted">
+            Manage your account details and learning preferences.
+        </p>
+    </section>
+
+    <section class="profile-card">
+        <div class="profile-avatar" id="profile-avatar">?</div>
+
+        <h2 id="profile-display-name">Loading profile...</h2>
+
+        <p class="muted" id="profile-email">
+            Loading account details...
+        </p>
+
+        <p class="muted">Your personal learning profile</p>
+    </section>
+
+    <section class="profile-section">
+        <h2>Account Details</h2>
+
+        <div class="profile-field">
+            <label for="display-name">Display Name</label>
+            <input
+                type="text"
+                id="display-name"
+                placeholder="Your display name"
+                autocomplete="nickname"
+                minlength="2"
+                maxlength="40"
+                required
+            >
         </div>
-    </header>
 
-    <main class="profile-container">
+        <div class="profile-field">
+            <label for="email">Email Address</label>
+            <input
+                type="email"
+                id="email"
+                disabled
+                placeholder="Your registered email"
+            >
+        </div>
 
-        <section class="profile-heading">
-            <h1>My Profile</h1>
-            <p class="muted">
-                Manage your account details and learning preferences.
-            </p>
-        </section>
+        <p class="profile-notice">
+            Your email address is managed by your account
+            authentication provider and cannot be changed here.
+        </p>
+    </section>
 
-        <section class="profile-card">
-            <div class="profile-avatar" id="profile-avatar">?</div>
+    <section class="profile-section">
+        <h2>Learning Preferences</h2>
 
-            <h2 id="profile-display-name">Loading profile...</h2>
+        <div class="profile-field">
+            <label for="faction">Selected Faction</label>
 
-            <p class="muted" id="profile-email">
-                Loading account details...
-            </p>
+            <select id="faction">
+                <option value="readers">Readers</option>
+                <option value="gamers">Gamers</option>
+                <option value="movie-lovers">Movie Lovers</option>
+                <option value="independent">Independent</option>
+            </select>
+        </div>
 
-            <p class="muted">
-                Your personal learning profile
-            </p>
-        </section>
+        <div class="profile-field">
+            <label for="level">Current Learning Level</label>
 
-        <section class="profile-section">
-            <h2>Account Details</h2>
+            <input
+                type="text"
+                id="level"
+                value="Loading..."
+                disabled
+            >
+        </div>
 
-            <div class="profile-field">
-                <label for="display-name">Display Name</label>
+        <p class="profile-notice">
+            Your official learning level changes only after you pass
+            the required advancement examination. XP unlocks eligibility
+            for that examination but does not automatically promote you.
+        </p>
 
-                <input
-                    type="text"
-                    id="display-name"
-                    placeholder="Your display name"
-                    autocomplete="nickname"
-                    minlength="2"
-                    maxlength="40"
-                    required
-                >
-            </div>
+        <div class="profile-actions">
+            <button type="button" id="save-profile">
+                Save Changes
+            </button>
 
-            <div class="profile-field">
-                <label for="email">Email Address</label>
+            <a href="levels.html">View Levels</a>
+        </div>
 
-                <input
-                    type="email"
-                    id="email"
-                    disabled
-                    placeholder="Your registered email"
-                >
-            </div>
+        <p id="profile-message" role="status" aria-live="polite"></p>
+    </section>
 
-            <p class="profile-notice">
-                Your email address is managed by your account
-                authentication provider and cannot be changed here.
-            </p>
-        </section>
+    <section class="profile-section">
+        <h2>Other Pages</h2>
 
-        <section class="profile-section">
-            <h2>Learning Preferences</h2>
+        <div class="profile-actions">
+            <a href="learning-library.html">Learning Library</a>
+            <a href="materials.html">My Materials</a>
+            <a href="study-plan.html">Study Plan</a>
+            <a href="rewards.html">Rewards</a>
+            <a href="settings.html">Settings</a>
+            <a href="student-dashboard.html">Dashboard</a>
+        </div>
+    </section>
 
-            <div class="profile-field">
-                <label for="faction">Selected Faction</label>
+</main>
 
-                <select id="faction">
-                    <option value="readers">Readers</option>
-                    <option value="gamers">Gamers</option>
-                    <option value="movie-lovers">Movie Lovers</option>
-                    <option value="independent">Independent</option>
-                </select>
-            </div>
+<script type="module" src="js/faction-theme.js"></script>
 
-            <div class="profile-field">
-                <label for="level">Current Learning Level</label>
+<script type="module">
+    import { auth, database } from "./js/firebase-client.js";
 
-                <input
-                    type="text"
-                    id="level"
-                    value="Loading..."
-                    disabled
-                >
-            </div>
+    import {
+        onAuthStateChanged,
+        updateProfile
+    } from "https://www.gstatic.com/firebasejs/13.0.0/firebase-auth.js";
 
-            <p class="profile-notice">
-                Your learning level is calculated from your accumulated XP.
-                It cannot be manually changed here.
-            </p>
+    import {
+        ref,
+        get,
+        update
+    } from "https://www.gstatic.com/firebasejs/13.0.0/firebase-database.js";
 
-            <div class="profile-actions">
-                <button type="button" id="save-profile">
-                    Save Changes
-                </button>
+    const nameInput = document.getElementById("display-name");
+    const emailInput = document.getElementById("email");
+    const factionInput = document.getElementById("faction");
+    const levelInput = document.getElementById("level");
 
-                <a href="levels.html">View Levels</a>
-            </div>
+    const displayName = document.getElementById("profile-display-name");
+    const emailDisplay = document.getElementById("profile-email");
+    const avatar = document.getElementById("profile-avatar");
+    const saveButton = document.getElementById("save-profile");
+    const message = document.getElementById("profile-message");
 
-            <p id="profile-message" role="status" aria-live="polite"></p>
-        </section>
+    const VALID_FACTIONS = [
+        "readers",
+        "gamers",
+        "movie-lovers",
+        "independent"
+    ];
 
-        <section class="profile-section">
-            <h2>Other Pages</h2>
+    let currentUser = null;
 
-            <div class="profile-actions">
-                <a href="learning-library.html">Learning Library</a>
-                <a href="materials.html">My Materials</a>
-                <a href="study-plan.html">Study Plan</a>
-                <a href="rewards.html">Rewards</a>
-                <a href="settings.html">Settings</a>
-                <a href="student-dashboard.html">Dashboard</a>
-            </div>
-        </section>
+    /*
+     * IMPORTANT:
+     * Official level is read from stored progression data.
+     * XP is NOT used to calculate or award a new level.
+     */
+    function getOfficialLevel(progress) {
+        const level = String(progress.level || "Basic").trim();
+        const stage = String(progress.stage || "").trim();
 
-    </main>
+        if (level === "Genius" && stage.toLowerCase() === "hell") {
+            return "Genius — Hell Stage";
+        }
 
-    <script type="module" src="js/faction-theme.js"></script>
-
-    <script type="module">
-        import { auth, database } from "./js/firebase-client.js";
-
-        import {
-            onAuthStateChanged,
-            updateProfile
-        } from "https://www.gstatic.com/firebasejs/13.0.0/firebase-auth.js";
-
-        import {
-            ref,
-            get,
-            update
-        } from "https://www.gstatic.com/firebasejs/13.0.0/firebase-database.js";
-
-        const nameInput = document.getElementById("display-name");
-        const emailInput = document.getElementById("email");
-        const factionInput = document.getElementById("faction");
-        const levelInput = document.getElementById("level");
-
-        const displayName = document.getElementById(
-            "profile-display-name"
-        );
-
-        const emailDisplay = document.getElementById("profile-email");
-        const avatar = document.getElementById("profile-avatar");
-        const saveButton = document.getElementById("save-profile");
-        const message = document.getElementById("profile-message");
-
-        const VALID_FACTIONS = [
-            "readers",
-            "gamers",
-            "movie-lovers",
-            "independent"
+        const validLevels = [
+            "Basic",
+            "Intermediate",
+            "Mastery",
+            "Genius",
+            "Hell-Mastery"
         ];
 
-        let currentUser = null;
-
-        function calculateLevel(totalXP) {
-            const xp = Math.max(0, Number(totalXP) || 0);
-
-            if (xp >= 100000) return "Hell-Mastery";
-            if (xp >= 70000) return "Genius";
-            if (xp >= 30000) return "Genius";
-            if (xp >= 7500) return "Mastery";
-            if (xp >= 500) return "Intermediate";
-
-            return "Basic";
+        if (validLevels.includes(level)) {
+            return level;
         }
 
-        function updateIdentity(name, email) {
-            const safeName = name || "Student";
+        return "Basic";
+    }
 
-            displayName.textContent = safeName;
-            nameInput.value = safeName;
+    function updateIdentity(name, email) {
+        const safeName = name || "Student";
 
-            emailInput.value = email || "";
-            emailDisplay.textContent = email || "No email available";
+        displayName.textContent = safeName;
+        nameInput.value = safeName;
 
-            avatar.textContent =
-                safeName.trim().charAt(0).toUpperCase() || "?";
-        }
+        emailInput.value = email || "";
+        emailDisplay.textContent = email || "No email available";
 
-        function showMessage(text) {
-            message.textContent = text;
-        }
+        avatar.textContent =
+            safeName.trim().charAt(0).toUpperCase() || "?";
+    }
 
-        async function loadProfile(user) {
-            currentUser = user;
+    function showMessage(text) {
+        message.textContent = text;
+    }
 
-            updateIdentity(
-                user.displayName ||
-                (user.email ? user.email.split("@")[0] : "Student"),
-                user.email
+    async function loadProfile(user) {
+        currentUser = user;
+
+        updateIdentity(
+            user.displayName ||
+            (user.email ? user.email.split("@")[0] : "Student"),
+            user.email
+        );
+
+        try {
+            const userSnapshot = await get(
+                ref(database, `users/${user.uid}`)
             );
 
-            try {
-                const userSnapshot = await get(
-                    ref(database, `users/${user.uid}`)
-                );
+            const userData = userSnapshot.exists()
+                ? userSnapshot.val()
+                : {};
 
-                const userData = userSnapshot.exists()
-                    ? userSnapshot.val()
-                    : {};
+            const faction = userData.faction;
 
-                const faction = userData.faction;
+            factionInput.value = VALID_FACTIONS.includes(faction)
+                ? faction
+                : "independent";
 
-                if (VALID_FACTIONS.includes(faction)) {
-                    factionInput.value = faction;
-                } else {
-                    factionInput.value = "independent";
-                }
+            const progressSnapshot = await get(
+                ref(database, `users/${user.uid}/progress`)
+            );
 
-                const progressSnapshot = await get(
-                    ref(database, `users/${user.uid}/progress`)
-                );
+            const progress = progressSnapshot.exists()
+                ? progressSnapshot.val()
+                : {};
 
-                const progress = progressSnapshot.exists()
-                    ? progressSnapshot.val()
-                    : {};
+            levelInput.value = getOfficialLevel(progress);
 
-                levelInput.value = calculateLevel(progress.xp);
+        } catch (error) {
+            console.error("Profile loading error:", error);
 
-            } catch (error) {
-                console.error("Profile loading error:", error);
+            levelInput.value = "Unavailable";
 
-                levelInput.value = "Unavailable";
+            showMessage(
+                "Some profile information could not be loaded. " +
+                "Check your connection and try again."
+            );
+        }
+    }
 
-                showMessage(
-                    "Some profile information could not be loaded. " +
-                    "Check your connection and try again."
-                );
-            }
+    onAuthStateChanged(auth, async user => {
+        if (!user) {
+            window.location.replace("login.html");
+            return;
         }
 
-        onAuthStateChanged(auth, async user => {
-            if (!user) {
-                window.location.replace("login.html");
-                return;
-            }
+        await loadProfile(user);
+    });
 
-            await loadProfile(user);
-        });
+    saveButton.addEventListener("click", async () => {
+        if (!currentUser) {
+            showMessage("Please wait for your account to load.");
+            return;
+        }
 
-        saveButton.addEventListener("click", async () => {
-            if (!currentUser) {
-                showMessage("Please wait for your account to load.");
-                return;
-            }
+        const newName = nameInput.value.trim();
+        const newFaction = factionInput.value;
 
-            const newName = nameInput.value.trim();
-            const newFaction = factionInput.value;
+        if (newName.length < 2) {
+            showMessage(
+                "Your display name must contain at least 2 characters."
+            );
+            return;
+        }
 
-            if (newName.length < 2) {
-                showMessage(
-                    "Your display name must contain at least 2 characters."
-                );
-                return;
-            }
+        if (newName.length > 40) {
+            showMessage(
+                "Your display name cannot exceed 40 characters."
+            );
+            return;
+        }
 
-            if (newName.length > 40) {
-                showMessage(
-                    "Your display name cannot exceed 40 characters."
-                );
-                return;
-            }
+        if (!VALID_FACTIONS.includes(newFaction)) {
+            showMessage("Please select a valid faction.");
+            return;
+        }
 
-            if (!VALID_FACTIONS.includes(newFaction)) {
-                showMessage("Please select a valid faction.");
-                return;
-            }
+        saveButton.disabled = true;
+        saveButton.textContent = "Saving...";
+        showMessage("Saving your profile...");
 
-            saveButton.disabled = true;
-            saveButton.textContent = "Saving...";
-            showMessage("Saving your profile...");
+        try {
+            await updateProfile(currentUser, {
+                displayName: newName
+            });
 
-            try {
-                await updateProfile(currentUser, {
-                    displayName: newName
-                });
+            await update(
+                ref(database, `users/${currentUser.uid}`),
+                {
+                    displayName: newName,
+                    faction: newFaction
+                }
+            );
 
-                await update(
-                    ref(database, `users/${currentUser.uid}`),
-                    {
-                        displayName: newName,
-                        faction: newFaction
-                    }
-                );
+            updateIdentity(newName, currentUser.email);
 
-                updateIdentity(newName, currentUser.email);
+            showMessage("Your profile has been saved successfully.");
 
-                showMessage("Your profile has been saved successfully.");
+        } catch (error) {
+            console.error("Profile save error:", error);
 
-            } catch (error) {
-                console.error("Profile save error:", error);
+            showMessage(
+                "Could not save your profile. " +
+                "Please check your connection and try again. " +
+                (error.code || "")
+            );
 
-                showMessage(
-                    "Could not save your profile. " +
-                    "Please check your connection and try again. " +
-                    (error.code || "")
-                );
-
-            } finally {
-                saveButton.disabled = false;
-                saveButton.textContent = "Save Changes";
-            }
-        });
-    </script>
+        } finally {
+            saveButton.disabled = false;
+            saveButton.textContent = "Save Changes";
+        }
+    });
+</script>
 
 </body>
 </html>
