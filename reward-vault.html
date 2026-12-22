@@ -1,9 +1,9 @@
 
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#11111b">
 <title>Reward Vault | Hysteria's Cure</title>
 
@@ -22,6 +22,7 @@
   --purple:#7c5cff;
   --green:#71e0b1;
   --gold:#ffcf78;
+  --red:#ff8585;
 }
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text)}
@@ -57,10 +58,8 @@ h1{font-size:clamp(2.1rem,5vw,3.5rem);line-height:1.05;margin:12px 0}
 .strip h3{margin:0 0 4px}
 .strip p{margin:0;color:var(--muted);font-size:.87rem}
 .strip .spacer{flex:1}
-.count{font-size:.8rem;color:var(--muted)}
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
-.card{background:linear-gradient(160deg,var(--panel),#15151f);border:1px solid var(--line);border-radius:19px;padding:17px;display:flex;flex-direction:column;min-width:0;transition:.18s}
-.card:hover{transform:translateY(-3px);border-color:#b99aff77}
+.card{background:linear-gradient(160deg,var(--panel),#15151f);border:1px solid var(--line);border-radius:19px;padding:17px;display:flex;flex-direction:column;min-width:0}
 .cardtop{display:flex;justify-content:space-between;align-items:start;gap:10px}
 .producticon{width:50px;height:50px;border-radius:14px;background:var(--panel2);display:grid;place-items:center;font-size:1.5rem}
 .badge{font-size:.7rem;font-weight:850;padding:6px 8px;border-radius:99px;background:#ffcf7818;color:var(--gold)}
@@ -71,23 +70,59 @@ h1{font-size:clamp(2.1rem,5vw,3.5rem);line-height:1.05;margin:12px 0}
 .cardfoot{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding-top:13px}
 .cost{font-weight:850}
 .cost small{display:block;color:var(--muted);font-size:.7rem;font-weight:500;margin-top:3px}
-.card button{border:0;border-radius:10px;padding:10px 12px;background:linear-gradient(135deg,var(--purple),#9d6fff);color:white;font-weight:800;cursor:pointer}
-.card button:disabled{background:#343344;color:#aaa7b9;cursor:not-allowed}
+button,.button{border:0;border-radius:10px;padding:10px 13px;background:linear-gradient(135deg,var(--purple),#9d6fff);color:white;font-weight:800;cursor:pointer}
+button:disabled{background:#343344;color:#aaa7b9;cursor:not-allowed}
+.secondary{background:var(--panel2);border:1px solid var(--line)}
+.danger{background:#702f3b}
 .empty,.history{padding:20px;border:1px dashed var(--line);border-radius:15px;color:var(--muted)}
 .history{border-style:solid;background:var(--panel)}
 .historyrow{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
 .historyrow:last-child{border:0}
 .historyrow p{margin:4px 0 0;font-size:.82rem;color:var(--muted)}
 .foot{color:var(--muted);font-size:.8rem;line-height:1.55}
-.toast{display:none;position:fixed;bottom:18px;left:50%;transform:translateX(-50%);max-width:calc(100% - 24px);padding:12px 16px;background:#28243a;border:1px solid var(--line);border-radius:12px;z-index:5}
+.toast{display:none;position:fixed;bottom:18px;left:50%;transform:translateX(-50%);max-width:calc(100% - 24px);padding:12px 16px;background:#28243a;border:1px solid var(--line);border-radius:12px;z-index:50}
 .toast.show{display:block}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;margin:18px 0}
+.panel h2,.panel h3{margin-top:0}
+.formgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.field{display:flex;flex-direction:column;gap:7px;margin-bottom:12px}
+.field label{font-size:.83rem;color:var(--muted);font-weight:700}
+.field input,.field textarea,.field select{
+ width:100%;padding:12px;border-radius:10px;
+ background:#101018;color:var(--text);
+ border:1px solid var(--line);font:inherit;
+}
+.field textarea{min-height:95px;resize:vertical}
+.field select option{background:var(--panel)}
+.package-row{display:grid;grid-template-columns:1fr 130px auto;gap:8px;margin:9px 0}
+.package-row input{min-width:0;padding:11px;border-radius:9px;background:#101018;color:white;border:1px solid var(--line)}
+.package-row button{padding:8px 11px}
+.admin-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.event-card{background:linear-gradient(145deg,#201b35,#171723);border:1px solid var(--line);border-radius:16px;padding:17px;margin-bottom:12px}
+.event-card h3{margin:0 0 8px}
+.event-card p{color:#c3bfd5;line-height:1.55;white-space:pre-wrap}
+.event-meta{font-size:.82rem;color:var(--muted);line-height:1.7}
+.detail{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:clamp(18px,4vw,30px);margin-top:22px}
+.detailtop{display:flex;align-items:center;gap:15px}
+.detailicon{width:70px;height:70px;display:grid;place-items:center;font-size:2.2rem;background:var(--panel2);border-radius:18px}
+.detail h2{margin:0 0 6px}
+.detail p{color:#c3bfd5;line-height:1.6;white-space:pre-wrap}
+.variant{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 0;border-bottom:1px solid var(--line)}
+.variant:last-child{border:0}
+.variant strong{display:block}
+.variant small{display:block;color:var(--muted);margin-top:4px}
+.variant-price{text-align:right;white-space:nowrap}
+.variant-price strong{margin-bottom:7px}
+.hidden{display:none!important}
 @media(max-width:850px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){
-  .wrap{width:calc(100% - 20px)}
-  .grid{grid-template-columns:1fr}
-  .count{display:none}
-  .links a{padding:8px;font-size:.85rem}
-  .wallet div{flex:1;min-width:110px}
+ .wrap{width:calc(100% - 20px)}
+ .grid{grid-template-columns:1fr}
+ .links a{padding:8px;font-size:.85rem}
+ .wallet div{flex:1;min-width:110px}
+ .formgrid{grid-template-columns:1fr}
+ .package-row{grid-template-columns:1fr 105px auto}
+ .variant{align-items:flex-start}
 }
 </style>
 </head>
@@ -96,101 +131,220 @@ h1{font-size:clamp(2.1rem,5vw,3.5rem);line-height:1.05;margin:12px 0}
 <main class="wrap">
 
 <nav>
-  <div class="brand">HYSTERIA'S <span>CURE</span></div>
-  <div class="links">
-    <a href="index.html">Home</a>
-    <a href="student-dashboard.html">Dashboard</a>
-    <a href="practice.html">Practice</a>
-    <a href="rewards.html">Rewards</a>
-    <a class="active" href="reward-vault.html">Reward Vault</a>
-  </div>
+ <div class="brand">HYSTERIA'S <span>CURE</span></div>
+ <div class="links">
+  <a href="index.html">Home</a>
+  <a href="student-dashboard.html">Dashboard</a>
+  <a href="practice.html">Practice</a>
+  <a href="rewards.html">Rewards</a>
+  <a class="active" href="reward-vault.html">Reward Vault</a>
+ </div>
 </nav>
 
 <section class="hero">
-  <div class="eyebrow">Earn points. Unlock rewards.</div>
-  <h1>Reward Vault</h1>
-  <p>
-    Explore app subscriptions, digital services, gaming rewards,
-    reading tools, entertainment, and exclusive Hysteria's Cure perks.
-    Browse every category or start with your faction.
-  </p>
-
-  <div class="wallet">
-    <div><small>Available points</small><strong id="points">—</strong></div>
-    <div><small>Lifetime points</small><strong id="lifetime">—</strong></div>
-    <div><small>Your faction</small><strong id="faction">—</strong></div>
-  </div>
-
-  <div class="status" id="accountStatus">Connecting to your account…</div>
+ <div class="eyebrow">Earn points. Unlock rewards.</div>
+ <h1>Reward Vault</h1>
+ <p>Explore gaming top-ups, digital services, subscriptions, learning rewards and exclusive Hysteria's Cure perks.</p>
+ <div class="wallet">
+  <div><small>Available points</small><strong id="points">—</strong></div>
+  <div><small>Lifetime points</small><strong id="lifetime">—</strong></div>
+  <div><small>Your faction</small><strong id="faction">—</strong></div>
+ </div>
+ <div class="status" id="accountStatus">Connecting to your account…</div>
 </section>
 
 <div class="notice">
-  <strong>Reward availability:</strong>
-  Products marked “Coming soon” are catalogue listings, not redeemable
-  subscriptions. App subscriptions and external products will only be enabled
-  when a legitimate purchase and delivery method is available. Internal rewards
-  can currently be requested for review; requests do not deduct points.
+ <strong>Important:</strong> Reward requests are submitted for review. This page does not automatically deduct points or deliver external products. Confirmed fulfilment arrangements are required before external rewards can be delivered.
 </div>
 
+<section id="eventsSection">
+ <div class="head">
+  <div><h2>Current Events</h2><p>Take part in active Hysteria's Cure events.</p></div>
+ </div>
+ <div id="eventsOutput"><div class="empty">Loading events…</div></div>
+</section>
+
 <section id="catalogue">
-  <div class="head">
-    <div>
-      <h2>Explore the Vault</h2>
-      <p>Search rewards or filter by faction, category, and availability.</p>
+ <div class="head">
+  <div><h2>Explore the Vault</h2><p>Choose a reward to see its available packages and prices.</p></div>
+  <span id="count" style="color:var(--muted)">Loading…</span>
+ </div>
+
+ <div class="tabs">
+  <button class="tab active" data-faction="all">All rewards</button>
+  <button class="tab" data-faction="readers">📚 Readers</button>
+  <button class="tab" data-faction="gamers">🎮 Gamers</button>
+  <button class="tab" data-faction="movie-lovers">🎬 Movie Lovers</button>
+  <button class="tab" data-faction="shared">✨ Everyone</button>
+  <button class="tab" data-faction="independent">Independent</button>
+ </div>
+
+ <div class="tools">
+  <input id="search" type="search" placeholder="Search games, apps and rewards…">
+  <select id="category">
+   <option value="all">All categories</option>
+   <option value="apps">Apps & digital services</option>
+   <option value="subscriptions">Subscriptions</option>
+   <option value="gaming">Gaming & top-ups</option>
+   <option value="reading">Books & reading</option>
+   <option value="entertainment">Entertainment</option>
+   <option value="learning">Learning & study</option>
+   <option value="creator">Creator tools</option>
+   <option value="hysteria">Hysteria's Cure</option>
+   <option value="vouchers">Vouchers & gift cards</option>
+  </select>
+  <select id="availability">
+   <option value="all">Any status</option>
+   <option value="available">Available</option>
+   <option value="soon">Coming soon</option>
+  </select>
+ </div>
+
+ <div id="catalogueOutput"></div>
+</section>
+
+<section id="detailSection" class="hidden">
+ <button class="secondary" id="backButton">← Back to Vault</button>
+ <div id="detailOutput"></div>
+</section>
+
+<section id="adminSection" class="hidden">
+ <div class="head">
+  <div><h2>Reward Vault Administration</h2><p>Create rewards, update prices and manage events.</p></div>
+ </div>
+
+ <div class="panel">
+  <h3 id="rewardFormHeading">Create a Reward</h3>
+  <p class="foot">Add a game, service or reward. Each package can have its own points price.</p>
+
+  <form id="rewardForm">
+   <input type="hidden" id="editingRewardId">
+
+   <div class="formgrid">
+    <div class="field">
+     <label for="rewardName">Reward / Game name</label>
+     <input id="rewardName" maxlength="90" required placeholder="e.g. Free Fire Top-Up">
     </div>
-    <span id="count" style="color:var(--muted)">Loading…</span>
-  </div>
-
-  <div class="tabs">
-    <button type="button" class="tab active" data-faction="all">All rewards</button>
-    <button type="button" class="tab" data-faction="readers">📚 Readers</button>
-    <button type="button" class="tab" data-faction="gamers">🎮 Gamers</button>
-    <button type="button" class="tab" data-faction="movie-lovers">🎬 Movie Lovers</button>
-    <button type="button" class="tab" data-faction="shared">✨ Everyone</button>
-    <button type="button" class="tab" data-faction="independent">Independent</button>
-  </div>
-
-  <div class="tools">
-    <input id="search" type="search"
-      placeholder="Search apps, subscriptions, top-ups…"
-      aria-label="Search rewards">
-
-    <select id="category" aria-label="Filter by category">
-      <option value="all">All categories</option>
+    <div class="field">
+     <label for="rewardIcon">Icon / Emoji</label>
+     <input id="rewardIcon" maxlength="12" value="🎁" placeholder="🎮">
+    </div>
+    <div class="field">
+     <label for="rewardCategory">Category</label>
+     <select id="rewardCategory">
+      <option value="gaming">Gaming & top-ups</option>
       <option value="apps">Apps & digital services</option>
       <option value="subscriptions">Subscriptions</option>
-      <option value="gaming">Gaming & top-ups</option>
       <option value="reading">Books & reading</option>
       <option value="entertainment">Entertainment</option>
       <option value="learning">Learning & study</option>
       <option value="creator">Creator tools</option>
       <option value="hysteria">Hysteria's Cure</option>
       <option value="vouchers">Vouchers & gift cards</option>
-    </select>
+     </select>
+    </div>
+    <div class="field">
+     <label for="rewardFaction">Audience</label>
+     <select id="rewardFaction">
+      <option value="gamers">Gamers</option>
+      <option value="readers">Readers</option>
+      <option value="movie-lovers">Movie Lovers</option>
+      <option value="shared">Everyone</option>
+      <option value="independent">Independent</option>
+     </select>
+    </div>
+   </div>
 
-    <select id="availability" aria-label="Filter by availability">
-      <option value="all">Any status</option>
-      <option value="available">Available</option>
-      <option value="soon">Coming soon</option>
-    </select>
-  </div>
+   <div class="field">
+    <label for="rewardDescription">Reward details</label>
+    <textarea id="rewardDescription" maxlength="1200" required placeholder="Explain what this reward provides."></textarea>
+   </div>
 
-  <div id="catalogueOutput"></div>
+   <div class="field">
+    <label for="rewardAvailable">Availability</label>
+    <select id="rewardAvailable">
+     <option value="true">Available for requests</option>
+     <option value="false">Coming soon / unavailable</option>
+    </select>
+   </div>
+
+   <h3>Packages and prices</h3>
+   <p class="foot">Example: 100 Diamonds — 1000 points.</p>
+   <div id="packageRows"></div>
+   <button type="button" class="secondary" id="addPackageButton">+ Add Package</button>
+
+   <div class="admin-actions">
+    <button type="submit" id="saveRewardButton">Save Reward</button>
+    <button type="button" class="secondary" id="cancelRewardEdit">Clear Form</button>
+   </div>
+  </form>
+ </div>
+
+ <div class="panel">
+  <h3>Create an Event</h3>
+  <p class="foot">Set the event period, rules and details. Events are displayed to students automatically after saving.</p>
+
+  <form id="eventForm">
+   <input type="hidden" id="editingEventId">
+
+   <div class="field">
+    <label for="eventTitle">Event title</label>
+    <input id="eventTitle" maxlength="100" required placeholder="e.g. December Gaming Challenge">
+   </div>
+
+   <div class="field">
+    <label for="eventDetails">Event details</label>
+    <textarea id="eventDetails" maxlength="2500" required placeholder="Describe the event and what participants should know."></textarea>
+   </div>
+
+   <div class="field">
+    <label for="eventRules">Rules and requirements</label>
+    <textarea id="eventRules" maxlength="2500" required placeholder="Write the event rules clearly."></textarea>
+   </div>
+
+   <div class="formgrid">
+    <div class="field">
+     <label for="eventStart">Start date and time</label>
+     <input type="datetime-local" id="eventStart" required>
+    </div>
+    <div class="field">
+     <label for="eventEnd">End date and time</label>
+     <input type="datetime-local" id="eventEnd" required>
+    </div>
+   </div>
+
+   <div class="field">
+    <label for="eventActive">Event visibility</label>
+    <select id="eventActive">
+     <option value="true">Published</option>
+     <option value="false">Hidden</option>
+    </select>
+   </div>
+
+   <div class="admin-actions">
+    <button type="submit">Save Event</button>
+    <button type="button" class="secondary" id="cancelEventEdit">Clear Form</button>
+   </div>
+  </form>
+ </div>
+
+ <div class="panel">
+  <h3>Manage Existing Rewards</h3>
+  <div id="adminRewardsList" class="empty">Loading rewards…</div>
+ </div>
+
+ <div class="panel">
+  <h3>Manage Existing Events</h3>
+  <div id="adminEventsList" class="empty">Loading events…</div>
+ </div>
 </section>
 
 <section>
-  <div class="head">
-    <div>
-      <h2>My redemption requests</h2>
-      <p>Requests submitted from this page appear below.</p>
-    </div>
-  </div>
-  <div class="history" id="historyOutput">Sign in to view redemption history.</div>
-  <p class="foot">
-    This version records requests for review. It does not deduct points or
-    automatically deliver products. Secure redemption requires trusted
-    server-side validation and appropriate Firebase Realtime Database rules.
-  </p>
+ <div class="head">
+  <div><h2>My Redemption Requests</h2><p>Track the requests you have submitted.</p></div>
+ </div>
+ <div class="history" id="historyOutput">Sign in to view redemption history.</div>
+ <p class="foot">Requests are pending until reviewed. Points are not deducted by this page.</p>
 </section>
 
 </main>
@@ -200,867 +354,785 @@ h1{font-size:clamp(2.1rem,5vw,3.5rem);line-height:1.05;margin:12px 0}
 <script type="module">
 import { auth, database } from "./js/firebase-client.js";
 
-import {
-  onAuthStateChanged
-} from "https://www.gstatic.com/firebasejs/13.0.0/firebase-auth.js";
+import { onAuthStateChanged } from
+ "https://www.gstatic.com/firebasejs/13.0.0/firebase-auth.js";
 
 import {
-  ref, get, push, set
+ ref,get,push,set,update,remove
 } from "https://www.gstatic.com/firebasejs/13.0.0/firebase-database.js";
 
-/*
- * REWARD VAULT
- * Filename: reward-vault.html
- * Catalogue costs are points, not real-world currency.
- * Only internal profile rewards can currently be requested.
- */
+const ADMIN_UID = "RtaLjBtKSUgRnWB7ag06CLRCStM2";
 
 const internalIds = new Set([
-  "theme",
-  "nameplate",
-  "reader-pack",
-  "gamer-pack",
-  "movie-pack"
+ "theme","nameplate","reader-pack","gamer-pack","movie-pack"
 ]);
 
-const rawRewards = [
-  // READERS
-  {
-    id:"webnovel", name:"Webnovel Membership / Coins", icon:"📖",
-    cat:"reading", f:["readers"], cost:1800,
-    desc:"Novel access or coin options, subject to legitimate regional availability.",
-    tags:"novel reading coins subscription"
-  },
-  {
-    id:"ebook", name:"eBook Voucher", icon:"📚",
-    cat:"reading", f:["readers"], cost:2200,
-    desc:"A digital book voucher from a supported store.",
-    tags:"book ebook voucher"
-  },
-  {
-    id:"audio", name:"Audiobook Subscription", icon:"🎧",
-    cat:"subscriptions", f:["readers"], cost:3500,
-    desc:"Planned audiobook membership reward.",
-    tags:"audio books audiobook"
-  },
-  {
-    id:"writing", name:"Writing & Grammar Tools", icon:"✍️",
-    cat:"creator", f:["readers"], cost:3000,
-    desc:"Potential premium writing, editing, and grammar tools.",
-    tags:"writing grammar editing"
-  },
-  {
-    id:"language", name:"Language Learning Premium", icon:"🌍",
-    cat:"learning", f:["readers"], cost:3200,
-    desc:"Language-learning app access where supported.",
-    tags:"language learning"
-  },
-  {
-    id:"webtoon", name:"Comics & Webtoon Credits", icon:"💬",
-    cat:"reading", f:["readers"], cost:2000,
-    desc:"Potential credits for supported comics platforms.",
-    tags:"comics manga webtoon"
-  },
-  {
-    id:"study-library", name:"Digital Study Library", icon:"🧠",
-    cat:"learning", f:["readers"], cost:1500,
-    desc:"Curated digital revision and study resources.",
-    tags:"study notes education"
-  },
-  {
-    id:"reader-pack", name:"Reader Challenge Pack", icon:"🏅",
-    cat:"hysteria", f:["readers"], cost:900,
-    desc:"Reading goals, badges, and special learning challenges.",
-    tags:"challenge badge"
-  },
-
-  // GAMERS
-  {
-    id:"freefire", name:"Free Fire Diamonds", icon:"💎",
-    cat:"gaming", f:["gamers"], cost:2500,
-    desc:"Game currency top-up after a supported fulfilment partner is confirmed.",
-    tags:"free fire diamonds topup"
-  },
-  {
-    id:"pubg", name:"PUBG Mobile UC", icon:"🎯",
-    cat:"gaming", f:["gamers"], cost:3500,
-    desc:"Potential UC top-up for supported regions and accounts.",
-    tags:"pubg mobile uc"
-  },
-  {
-    id:"cod", name:"Call of Duty Points", icon:"🪖",
-    cat:"gaming", f:["gamers"], cost:3500,
-    desc:"Potential COD Points top-up once delivery is confirmed.",
-    tags:"call of duty cod points"
-  },
-  {
-    id:"roblox", name:"Roblox Gift Credit", icon:"🧱",
-    cat:"vouchers", f:["gamers"], cost:3000,
-    desc:"Possible gift credit valid for the recipient's region.",
-    tags:"roblox gift card"
-  },
-  {
-    id:"xbox", name:"Xbox Game Pass", icon:"🟩",
-    cat:"subscriptions", f:["gamers"], cost:6000,
-    desc:"Gaming membership, subject to plan and region.",
-    tags:"xbox game pass"
-  },
-  {
-    id:"psplus", name:"PlayStation Plus", icon:"🎮",
-    cat:"subscriptions", f:["gamers"], cost:6500,
-    desc:"Potential gaming subscription for eligible accounts.",
-    tags:"playstation ps plus"
-  },
-  {
-    id:"cloud", name:"Cloud Gaming Access", icon:"☁️",
-    cat:"subscriptions", f:["gamers"], cost:5000,
-    desc:"Potential cloud gaming subscription or voucher.",
-    tags:"cloud gaming"
-  },
-  {
-    id:"pc-voucher", name:"PC Game Gift Voucher", icon:"🖥️",
-    cat:"vouchers", f:["gamers"], cost:5000,
-    desc:"Possible PC gaming voucher for a supported store.",
-    tags:"pc steam game voucher"
-  },
-  {
-    id:"gamer-pack", name:"Gaming Profile Cosmetics", icon:"🕹️",
-    cat:"hysteria", f:["gamers"], cost:1000,
-    desc:"Gamer badges, profile themes, and cosmetic rewards.",
-    tags:"gaming avatar badge"
-  },
-
-  // MOVIE LOVERS
-  {
-    id:"netflix", name:"Netflix Subscription", icon:"🍿",
-    cat:"subscriptions", f:["movie-lovers"], cost:6000,
-    desc:"Potential streaming subscription when a legitimate regional purchase method exists.",
-    tags:"netflix movies series"
-  },
-  {
-    id:"youtube", name:"YouTube Premium", icon:"▶️",
-    cat:"subscriptions", f:["movie-lovers"], cost:4500,
-    desc:"Planned subscription reward subject to regional eligibility.",
-    tags:"youtube premium video"
-  },
-  {
-    id:"crunchyroll", name:"Crunchyroll Premium", icon:"🍥",
-    cat:"subscriptions", f:["movie-lovers"], cost:4500,
-    desc:"Anime streaming membership or voucher where officially supported.",
-    tags:"crunchyroll anime"
-  },
-  {
-    id:"spotify", name:"Spotify Premium", icon:"🎵",
-    cat:"subscriptions", f:["movie-lovers"], cost:4000,
-    desc:"Music streaming membership where a valid plan is available.",
-    tags:"spotify music"
-  },
-  {
-    id:"applemusic", name:"Apple Music", icon:"🎼",
-    cat:"subscriptions", f:["movie-lovers"], cost:4000,
-    desc:"Potential music membership or voucher for eligible accounts.",
-    tags:"apple music"
-  },
-  {
-    id:"movie-rental", name:"Movie Rental Voucher", icon:"🎞️",
-    cat:"entertainment", f:["movie-lovers"], cost:2200,
-    desc:"Digital film rental voucher from a supported service.",
-    tags:"movie film rental"
-  },
-  {
-    id:"editor", name:"Video Editing Premium", icon:"🎬",
-    cat:"creator", f:["movie-lovers"], cost:3500,
-    desc:"Potential access to suitable video-editing tools.",
-    tags:"video editing creator"
-  },
-  {
-    id:"movie-pack", name:"Entertainment Profile Pack", icon:"🌟",
-    cat:"hysteria", f:["movie-lovers"], cost:1000,
-    desc:"Entertainment-themed profile styles and achievements.",
-    tags:"profile theme badge"
-  },
-
-  // SHARED REWARDS
-  {
-    id:"hc-premium", name:"Hysteria's Cure Premium", icon:"👑",
-    cat:"hysteria", f:["shared"], cost:8000,
-    desc:"Future membership; benefits and duration will be published before activation.",
-    tags:"premium membership"
-  },
-  {
-    id:"exam-pack", name:"Exam Practice Pack", icon:"📝",
-    cat:"learning", f:["shared"], cost:1800,
-    desc:"Extra practice sets and revision resources.",
-    tags:"exam waec jamb practice"
-  },
-  {
-    id:"ai-study", name:"AI Study Benefits", icon:"🤖",
-    cat:"learning", f:["shared"], cost:5000,
-    desc:"Potential additional AI study features once available.",
-    tags:"ai study assistant"
-  },
-  {
-    id:"giftcard", name:"Digital Gift Card", icon:"🎁",
-    cat:"vouchers", f:["shared"], cost:5000,
-    desc:"Gift cards for supported services and regions.",
-    tags:"gift card voucher"
-  },
-  {
-    id:"theme", name:"Profile Theme Pack", icon:"🎨",
-    cat:"hysteria", f:["shared"], cost:1200,
-    desc:"Custom colours and visual styles for your profile.",
-    tags:"profile theme cosmetics"
-  },
-  {
-    id:"nameplate", name:"Exclusive Nameplate", icon:"🏷️",
-    cat:"hysteria", f:["shared"], cost:900,
-    desc:"Profile nameplates unlocked through the rewards catalogue.",
-    tags:"badge nameplate"
-  },
-  {
-    id:"mystery", name:"Mystery Reward Drop", icon:"🎲",
-    cat:"hysteria", f:["shared"], cost:1500,
-    desc:"Future event reward with eligibility and prize details disclosed in advance.",
-    tags:"mystery event prize"
-  },
-  {
-    id:"seasonal", name:"Seasonal Reward Bundle", icon:"🎉",
-    cat:"hysteria", f:["shared"], cost:2000,
-    desc:"Event-themed rewards and challenges during seasonal events.",
-    tags:"seasonal event bundle"
-  },
-
-  // APPS & DIGITAL SERVICES
-  {
-    id:"telegram-premium", name:"Telegram Premium", icon:"✈️",
-    cat:"apps", f:["shared"], cost:3500,
-    desc:"Potential Telegram Premium subscription. Availability and delivery method must be confirmed.",
-    tags:"telegram premium messaging app"
-  },
-  {
-    id:"whatsapp-business", name:"WhatsApp Business Premium", icon:"💬",
-    cat:"apps", f:["shared"], cost:3500,
-    desc:"Potential business-related WhatsApp service where officially offered. This is not a general WhatsApp Premium subscription.",
-    tags:"whatsapp business premium messaging"
-  },
-  {
-    id:"discord-nitro", name:"Discord Nitro", icon:"🎮",
-    cat:"apps", f:["shared"], cost:4500,
-    desc:"Potential Discord Nitro subscription, subject to legitimate regional purchase and delivery.",
-    tags:"discord nitro chat community"
-  },
-  {
-    id:"canva-pro", name:"Canva Pro", icon:"🎨",
-    cat:"apps", f:["shared"], cost:4000,
-    desc:"Potential premium design tools for eligible accounts.",
-    tags:"canva design graphics"
-  },
-  {
-    id:"capcut-pro", name:"CapCut Pro", icon:"🎞️",
-    cat:"apps", f:["shared"], cost:4000,
-    desc:"Potential premium video-editing tools where officially available.",
-    tags:"capcut video editing"
-  },
-  {
-    id:"grammarly", name:"Grammarly Premium", icon:"✍️",
-    cat:"apps", f:["shared"], cost:4000,
-    desc:"Potential advanced writing assistance subscription.",
-    tags:"grammarly writing grammar"
-  },
-  {
-    id:"duolingo", name:"Duolingo Super", icon:"🦉",
-    cat:"apps", f:["shared"], cost:3500,
-    desc:"Potential language-learning subscription.",
-    tags:"duolingo language learning"
-  },
-  {
-    id:"microsoft365", name:"Microsoft 365", icon:"📄",
-    cat:"apps", f:["shared"], cost:5000,
-    desc:"Potential productivity subscription for eligible accounts.",
-    tags:"microsoft office word excel"
-  },
-  {
-    id:"google-one", name:"Google One", icon:"☁️",
-    cat:"apps", f:["shared"], cost:3500,
-    desc:"Potential cloud-storage subscription subject to plan and region.",
-    tags:"google one storage cloud"
-  },
-  {
-    id:"notion", name:"Notion Plus", icon:"📓",
-    cat:"apps", f:["shared"], cost:4000,
-    desc:"Potential productivity and organisation subscription.",
-    tags:"notion productivity notes"
-  },
-  {
-    id:"zoom", name:"Zoom Workplace", icon:"📹",
-    cat:"apps", f:["shared"], cost:4000,
-    desc:"Potential premium meeting tools for eligible accounts.",
-    tags:"zoom meetings video calls"
-  },
-  {
-    id:"linkedin", name:"LinkedIn Premium", icon:"💼",
-    cat:"apps", f:["shared"], cost:6000,
-    desc:"Potential professional subscription for eligible accounts.",
-    tags:"linkedin premium career"
-  }
+const legacyRewards = [
+ {id:"webnovel",name:"Webnovel Membership / Coins",icon:"📖",cat:"reading",f:["readers"],cost:1800,desc:"Novel access or coin options, subject to legitimate regional availability.",tags:"novel reading coins subscription"},
+ {id:"ebook",name:"eBook Voucher",icon:"📚",cat:"reading",f:["readers"],cost:2200,desc:"A digital book voucher from a supported store.",tags:"book ebook voucher"},
+ {id:"audio",name:"Audiobook Subscription",icon:"🎧",cat:"subscriptions",f:["readers"],cost:3500,desc:"Planned audiobook membership reward.",tags:"audio books audiobook"},
+ {id:"writing",name:"Writing & Grammar Tools",icon:"✍️",cat:"creator",f:["readers"],cost:3000,desc:"Potential premium writing, editing, and grammar tools.",tags:"writing grammar editing"},
+ {id:"language",name:"Language Learning Premium",icon:"🌍",cat:"learning",f:["readers"],cost:3200,desc:"Language-learning app access where supported.",tags:"language learning"},
+ {id:"webtoon",name:"Comics & Webtoon Credits",icon:"💬",cat:"reading",f:["readers"],cost:2000,desc:"Potential credits for supported comics platforms.",tags:"comics manga webtoon"},
+ {id:"study-library",name:"Digital Study Library",icon:"🧠",cat:"learning",f:["readers"],cost:1500,desc:"Curated digital revision and study resources.",tags:"study notes education"},
+ {id:"reader-pack",name:"Reader Challenge Pack",icon:"🏅",cat:"hysteria",f:["readers"],cost:900,desc:"Reading goals, badges, and special learning challenges.",tags:"challenge badge"},
+ {id:"freefire",name:"Free Fire Diamonds",icon:"💎",cat:"gaming",f:["gamers"],cost:2500,desc:"Game currency top-up after a supported fulfilment partner is confirmed.",tags:"free fire diamonds topup"},
+ {id:"pubg",name:"PUBG Mobile UC",icon:"🎯",cat:"gaming",f:["gamers"],cost:3500,desc:"Potential UC top-up for supported regions and accounts.",tags:"pubg mobile uc"},
+ {id:"cod",name:"Call of Duty Points",icon:"🪖",cat:"gaming",f:["gamers"],cost:3500,desc:"Potential COD Points top-up once delivery is confirmed.",tags:"call of duty cod points"},
+ {id:"roblox",name:"Roblox Gift Credit",icon:"🧱",cat:"vouchers",f:["gamers"],cost:3000,desc:"Possible gift credit valid for the recipient's region.",tags:"roblox gift card"},
+ {id:"xbox",name:"Xbox Game Pass",icon:"🟩",cat:"subscriptions",f:["gamers"],cost:6000,desc:"Gaming membership, subject to plan and region.",tags:"xbox game pass"},
+ {id:"psplus",name:"PlayStation Plus",icon:"🎮",cat:"subscriptions",f:["gamers"],cost:6500,desc:"Potential gaming subscription for eligible accounts.",tags:"playstation ps plus"},
+ {id:"cloud",name:"Cloud Gaming Access",icon:"☁️",cat:"subscriptions",f:["gamers"],cost:5000,desc:"Potential cloud gaming subscription or voucher.",tags:"cloud gaming"},
+ {id:"pc-voucher",name:"PC Game Gift Voucher",icon:"🖥️",cat:"vouchers",f:["gamers"],cost:5000,desc:"Possible PC gaming voucher for a supported store.",tags:"pc steam game voucher"},
+ {id:"gamer-pack",name:"Gaming Profile Cosmetics",icon:"🕹️",cat:"hysteria",f:["gamers"],cost:1000,desc:"Gamer badges, profile themes, and cosmetic rewards.",tags:"gaming avatar badge"},
+ {id:"netflix",name:"Netflix Subscription",icon:"🍿",cat:"subscriptions",f:["movie-lovers"],cost:6000,desc:"Potential streaming subscription when a legitimate regional purchase method exists.",tags:"netflix movies series"},
+ {id:"youtube",name:"YouTube Premium",icon:"▶️",cat:"subscriptions",f:["movie-lovers"],cost:4500,desc:"Planned subscription reward subject to regional eligibility.",tags:"youtube premium video"},
+ {id:"crunchyroll",name:"Crunchyroll Premium",icon:"🍥",cat:"subscriptions",f:["movie-lovers"],cost:4500,desc:"Anime streaming membership or voucher where officially supported.",tags:"crunchyroll anime"},
+ {id:"spotify",name:"Spotify Premium",icon:"🎵",cat:"subscriptions",f:["movie-lovers"],cost:4000,desc:"Music streaming membership where a valid plan is available.",tags:"spotify music"},
+ {id:"applemusic",name:"Apple Music",icon:"🎼",cat:"subscriptions",f:["movie-lovers"],cost:4000,desc:"Potential music membership or voucher for eligible accounts.",tags:"apple music"},
+ {id:"movie-rental",name:"Movie Rental Voucher",icon:"🎞️",cat:"entertainment",f:["movie-lovers"],cost:2200,desc:"Digital film rental voucher from a supported service.",tags:"movie film rental"},
+ {id:"editor",name:"Video Editing Premium",icon:"🎬",cat:"creator",f:["movie-lovers"],cost:3500,desc:"Potential access to suitable video-editing tools.",tags:"video editing creator"},
+ {id:"movie-pack",name:"Entertainment Profile Pack",icon:"🌟",cat:"hysteria",f:["movie-lovers"],cost:1000,desc:"Entertainment-themed profile styles and achievements.",tags:"profile theme badge"},
+ {id:"hc-premium",name:"Hysteria's Cure Premium",icon:"👑",cat:"hysteria",f:["shared"],cost:8000,desc:"Future membership; benefits and duration will be published before activation.",tags:"premium membership"},
+ {id:"exam-pack",name:"Exam Practice Pack",icon:"📝",cat:"learning",f:["shared"],cost:1800,desc:"Extra practice sets and revision resources.",tags:"exam waec jamb practice"},
+ {id:"ai-study",name:"AI Study Benefits",icon:"🤖",cat:"learning",f:["shared"],cost:5000,desc:"Potential additional AI study features once available.",tags:"ai study assistant"},
+ {id:"giftcard",name:"Digital Gift Card",icon:"🎁",cat:"vouchers",f:["shared"],cost:5000,desc:"Gift cards for supported services and regions.",tags:"gift card voucher"},
+ {id:"theme",name:"Profile Theme Pack",icon:"🎨",cat:"hysteria",f:["shared"],cost:1200,desc:"Custom colours and visual styles for your profile.",tags:"profile theme cosmetics"},
+ {id:"nameplate",name:"Exclusive Nameplate",icon:"🏷️",cat:"hysteria",f:["shared"],cost:900,desc:"Profile nameplates unlocked through the rewards catalogue.",tags:"badge nameplate"},
+ {id:"mystery",name:"Mystery Reward Drop",icon:"🎲",cat:"hysteria",f:["shared"],cost:1500,desc:"Future event reward with eligibility and prize details disclosed in advance.",tags:"mystery event prize"},
+ {id:"seasonal",name:"Seasonal Reward Bundle",icon:"🎉",cat:"hysteria",f:["shared"],cost:2000,desc:"Event-themed rewards and challenges during seasonal events.",tags:"seasonal event bundle"},
+ {id:"telegram-premium",name:"Telegram Premium",icon:"✈️",cat:"apps",f:["shared"],cost:3500,desc:"Potential Telegram Premium subscription. Availability and delivery method must be confirmed.",tags:"telegram premium messaging app"},
+ {id:"whatsapp-business",name:"WhatsApp Business Premium",icon:"💬",cat:"apps",f:["shared"],cost:3500,desc:"Potential business-related WhatsApp service where officially offered.",tags:"whatsapp business premium messaging"},
+ {id:"discord-nitro",name:"Discord Nitro",icon:"🎮",cat:"apps",f:["shared"],cost:4500,desc:"Potential Discord Nitro subscription, subject to legitimate regional purchase and delivery.",tags:"discord nitro chat community"},
+ {id:"canva-pro",name:"Canva Pro",icon:"🎨",cat:"apps",f:["shared"],cost:4000,desc:"Potential premium design tools for eligible accounts.",tags:"canva design graphics"},
+ {id:"capcut-pro",name:"CapCut Pro",icon:"🎞️",cat:"apps",f:["shared"],cost:4000,desc:"Potential premium video-editing tools where officially available.",tags:"capcut video editing"},
+ {id:"grammarly",name:"Grammarly Premium",icon:"✍️",cat:"apps",f:["shared"],cost:4000,desc:"Potential advanced writing assistance subscription.",tags:"grammarly writing grammar"},
+ {id:"duolingo",name:"Duolingo Super",icon:"🦉",cat:"apps",f:["shared"],cost:3500,desc:"Potential language-learning subscription.",tags:"duolingo language learning"},
+ {id:"microsoft365",name:"Microsoft 365",icon:"📄",cat:"apps",f:["shared"],cost:5000,desc:"Potential productivity subscription for eligible accounts.",tags:"microsoft office word excel"},
+ {id:"google-one",name:"Google One",icon:"☁️",cat:"apps",f:["shared"],cost:3500,desc:"Potential cloud-storage subscription subject to plan and region.",tags:"google one storage cloud"},
+ {id:"notion",name:"Notion Plus",icon:"📓",cat:"apps",f:["shared"],cost:4000,desc:"Potential productivity and organisation subscription.",tags:"notion productivity notes"},
+ {id:"zoom",name:"Zoom Workplace",icon:"📹",cat:"apps",f:["shared"],cost:4000,desc:"Potential premium meeting tools for eligible accounts.",tags:"zoom meetings video calls"},
+ {id:"linkedin",name:"LinkedIn Premium",icon:"💼",cat:"apps",f:["shared"],cost:6000,desc:"Potential professional subscription for eligible accounts.",tags:"linkedin premium career"}
 ];
 
-const rewards = rawRewards.map(reward => {
-  const isInternal = internalIds.has(reward.id);
+const categoryNames={
+ apps:"Apps & digital services",
+ subscriptions:"Subscriptions",
+ gaming:"Gaming & top-ups",
+ reading:"Books & reading",
+ entertainment:"Entertainment",
+ learning:"Learning & study",
+ creator:"Creator tools",
+ hysteria:"Hysteria's Cure",
+ vouchers:"Vouchers & gift cards"
+};
 
-  return {
-    ...reward,
-    status: isInternal ? "available" : "soon",
-    rewardType: isInternal ? "internal" : "external"
+const factionLabels={
+ readers:"Readers",
+ gamers:"Gamers",
+ "movie-lovers":"Movie Lovers",
+ shared:"For everyone",
+ independent:"Independent"
+};
+
+const factionMeta={
+ readers:["📚","Readers","Books, novels, learning resources and tools."],
+ gamers:["🎮","Gamers","Game currencies, memberships and gamer rewards."],
+ "movie-lovers":["🎬","Movie Lovers","Streaming, anime, music and entertainment."],
+ shared:["✨","For everyone","Shared rewards, apps, vouchers and study resources."]
+};
+
+const state={
+ uid:null,
+ profile:{},
+ rewards:[],
+ events:[],
+ faction:"all",
+ category:"all",
+ availability:"all",
+ search:"",
+ admin:false
+};
+
+const $=id=>document.getElementById(id);
+const number=value=>{
+ const n=Number(value);
+ return Number.isFinite(n)&&n>=0?n.toLocaleString():"0";
+};
+
+function escapeHTML(value){
+ return String(value??"").replace(/[&<>"']/g,c=>({
+  "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+ })[c]);
+}
+
+function toast(message){
+ $("toast").textContent=message;
+ $("toast").classList.add("show");
+ clearTimeout(toast.timer);
+ toast.timer=setTimeout(()=>$("toast").classList.remove("show"),3500);
+}
+
+function slug(value){
+ return String(value||"").toLowerCase()
+  .trim().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,65);
+}
+
+function safeDate(value){
+ const date=new Date(Number(value));
+ return Number.isFinite(date.getTime())?date.toLocaleString():"Unknown date";
+}
+
+function factionOf(){
+ const f=state.profile.faction||
+  state.profile.profile?.faction||
+  state.profile.account?.faction||"independent";
+ return Object.hasOwn(factionLabels,f)?f:"independent";
+}
+
+function normalizeLegacy(item){
+ const internal=internalIds.has(item.id);
+ return {
+  id:item.id,
+  name:item.name,
+  icon:item.icon||"🎁",
+  category:item.cat||"hysteria",
+  factions:item.f||["shared"],
+  description:item.desc||"",
+  available:internal,
+  variants:{
+   standard:{
+    name:"Standard reward",
+    pointsCost:Number(item.cost)||1000,
+    available:internal
+   }
+  },
+  legacy:true
+ };
+}
+
+function normalizeReward(id,item){
+ const variants={};
+ if(item.variants&&typeof item.variants==="object"){
+  Object.entries(item.variants).forEach(([key,v])=>{
+   if(v&&typeof v==="object"){
+    variants[key]={
+     name:String(v.name||"Package"),
+     pointsCost:Number(v.pointsCost)||0,
+     available:v.available!==false
+    };
+   }
+  });
+ }
+ if(!Object.keys(variants).length&&Number(item.cost)>0){
+  variants.standard={
+   name:"Standard reward",
+   pointsCost:Number(item.cost),
+   available:item.available===true
   };
-});
-
-const factionLabels = {
-  readers:"Readers",
-  gamers:"Gamers",
-  "movie-lovers":"Movie Lovers",
-  shared:"For everyone",
-  independent:"Independent"
-};
-
-const factionMeta = {
-  readers:["📚","Readers","Books, novels, learning resources, and tools for readers and writers."],
-  gamers:["🎮","Gamers","Game currencies, gaming memberships, and gamer-focused perks."],
-  "movie-lovers":["🎬","Movie Lovers","Streaming, anime, music, and entertainment rewards."],
-  shared:["✨","For everyone","App subscriptions, study resources, vouchers, and shared rewards."]
-};
-
-const categoryNames = {
-  apps:"Apps & digital services",
-  subscriptions:"Subscriptions",
-  gaming:"Gaming & top-ups",
-  reading:"Books & reading",
-  entertainment:"Entertainment",
-  learning:"Learning & study",
-  creator:"Creator tools",
-  hysteria:"Hysteria's Cure",
-  vouchers:"Vouchers & gift cards"
-};
-
-const state = {
-  faction:"all",
-  category:"all",
-  availability:"all",
-  search:"",
-  uid:null,
-  profile:{}
-};
-
-const $ = id => document.getElementById(id);
-
-const formatNumber = value => {
-  const number = Number(value);
-  return Number.isFinite(number) && number >= 0
-    ? number.toLocaleString()
-    : "0";
-};
-
-function toast(message) {
-  $("toast").textContent = message;
-  $("toast").classList.add("show");
-
-  clearTimeout(toast.timer);
-
-  toast.timer = setTimeout(() => {
-    $("toast").classList.remove("show");
-  }, 3500);
+ }
+ return {
+  id:item.id||id,
+  name:String(item.name||"Unnamed reward"),
+  icon:String(item.icon||"🎁"),
+  category:item.category||"hysteria",
+  factions:Array.isArray(item.factions)?item.factions:["shared"],
+  description:String(item.description||""),
+  available:item.available===true,
+  variants,
+  legacy:false
+ };
 }
 
-function escapeHTML(value) {
-  return String(value ?? "").replace(/[&<>"']/g, character => ({
-    "&":"&amp;",
-    "<":"&lt;",
-    ">":"&gt;",
-    '"':"&quot;",
-    "'":"&#39;"
-  })[character]);
+async function loadRewards(){
+ const snapshot=await get(ref(database,"rewardCatalogue"));
+ const data=snapshot.val()||{};
+ const dynamic=Object.entries(data)
+  .filter(([,item])=>item&&typeof item==="object")
+  .map(([id,item])=>normalizeReward(id,item));
+
+ const dynamicIds=new Set(dynamic.map(item=>item.id));
+ const fallback=legacyRewards
+  .filter(item=>!dynamicIds.has(item.id))
+  .map(normalizeLegacy);
+
+ state.rewards=[...dynamic,...fallback];
+ renderCatalogue();
+ renderAdminRewards();
 }
 
-function getUserFaction() {
-  const value =
-    state.profile.faction ??
-    state.profile.profile?.faction ??
-    state.profile.account?.faction ??
-    "independent";
+async function loadEvents(){
+ const snapshot=await get(ref(database,"rewardEvents"));
+ const data=snapshot.val()||{};
+ state.events=Object.entries(data)
+  .filter(([,item])=>item&&typeof item==="object")
+  .map(([id,item])=>({...item,id:item.id||id}))
+  .sort((a,b)=>Number(a.startAt||0)-Number(b.startAt||0));
 
-  return Object.hasOwn(factionLabels, value)
-    ? value
-    : "independent";
+ renderEvents();
+ renderAdminEvents();
 }
 
-function filteredRewards() {
-  return rewards.filter(reward => {
-    let factionMatches = true;
+function visibleRewards(){
+ return state.rewards.filter(r=>{
+  const f=state.faction;
+  const factionMatch=f==="all"||
+   (f==="independent"?(r.factions||[]).includes("shared"):(r.factions||[]).includes(f));
+  const categoryMatch=state.category==="all"||r.category===state.category;
+  const availableVariants=Object.values(r.variants||{}).some(v=>v.available);
+  const status= r.available&&availableVariants?"available":"soon";
+  const availabilityMatch=state.availability==="all"||status===state.availability;
+  const searchText=[r.name,r.description,r.id,categoryNames[r.category]].join(" ").toLowerCase();
+  const searchMatch=!state.search||searchText.includes(state.search);
+  return factionMatch&&categoryMatch&&availabilityMatch&&searchMatch;
+ });
+}
 
-    if (state.faction === "readers" ||
-        state.faction === "gamers" ||
-        state.faction === "movie-lovers" ||
-        state.faction === "shared") {
-      factionMatches = reward.f.includes(state.faction);
-    } else if (state.faction === "independent") {
-      factionMatches = reward.f.includes("shared");
-    }
+function rewardCard(r){
+ const available=r.available&&Object.values(r.variants||{}).some(v=>v.available);
+ const cheapest=Object.values(r.variants||{})
+  .filter(v=>v.available&&Number(v.pointsCost)>0)
+  .sort((a,b)=>a.pointsCost-b.pointsCost)[0];
 
-    const categoryMatches =
-      state.category === "all" ||
-      reward.cat === state.category;
+ return `<article class="card">
+  <div class="cardtop">
+   <div class="producticon">${escapeHTML(r.icon)}</div>
+   <span class="badge ${available?"available":""}">${available?"Available":"Coming soon"}</span>
+  </div>
+  <h3>${escapeHTML(r.name)}</h3>
+  <p class="desc">${escapeHTML(r.description)}</p>
+  <div class="cat">${escapeHTML(categoryNames[r.category]||"Other")} · ${Object.keys(r.variants||{}).length} package(s)</div>
+  <div class="cardfoot">
+   <div class="cost">${cheapest?number(cheapest.pointsCost)+" pts":"Not priced"}
+    <small>${cheapest?"Starting price":"Not available"}</small>
+   </div>
+   <button data-open-reward="${escapeHTML(r.id)}">View Reward</button>
+  </div>
+ </article>`;
+}
 
-    const availabilityMatches =
-      state.availability === "all" ||
-      reward.status === state.availability;
+function renderCatalogue(){
+ const list=visibleRewards();
+ $("count").textContent=`${list.length} reward${list.length===1?"":"s"}`;
+ if(!list.length){
+  $("catalogueOutput").innerHTML='<div class="empty">No rewards match your search.</div>';
+  return;
+ }
 
-    const searchText = [
-      reward.name,
-      reward.desc,
-      reward.tags,
-      categoryNames[reward.cat]
-    ].join(" ").toLowerCase();
+ const groups=state.faction==="all"
+  ?["readers","gamers","movie-lovers","shared"]
+  :state.faction==="independent"?["shared"]:[state.faction];
 
-    const searchMatches =
-      !state.search || searchText.includes(state.search);
+ $("catalogueOutput").innerHTML=groups.map(f=>{
+  const items=list.filter(r=>(r.factions||[]).includes(f));
+  if(!items.length)return "";
+  const meta=factionMeta[f];
+  return `<section>
+   <div class="strip">
+    <div class="icon">${meta[0]}</div>
+    <div><h3>${meta[1]}</h3><p>${meta[2]}</p></div>
+    <div class="spacer"></div>
+    <span class="foot">${items.length} items</span>
+   </div>
+   <div class="grid">${items.map(rewardCard).join("")}</div>
+  </section>`;
+ }).join("");
+}
 
-    return factionMatches &&
-      categoryMatches &&
-      availabilityMatches &&
-      searchMatches;
+function showDetail(id){
+ const r=state.rewards.find(x=>x.id===id);
+ if(!r){toast("Reward not found.");return;}
+ $("catalogue").classList.add("hidden");
+ $("detailSection").classList.remove("hidden");
+ $("detailOutput").innerHTML=`
+  <div class="detail">
+   <div class="detailtop">
+    <div class="detailicon">${escapeHTML(r.icon)}</div>
+    <div><h2>${escapeHTML(r.name)}</h2>
+     <span class="badge ${r.available?"available":""}">${r.available?"Available for requests":"Coming soon"}</span>
+    </div>
+   </div>
+   <p>${escapeHTML(r.description)}</p>
+   <h3>Available Packages</h3>
+   <div id="variantList">
+    ${Object.entries(r.variants||{}).map(([id,v])=>{
+     const enabled=r.available&&v.available&&Number(v.pointsCost)>0;
+     return `<div class="variant">
+      <div><strong>${escapeHTML(v.name)}</strong>
+       <small>${enabled?"Available":"Currently unavailable"}</small>
+      </div>
+      <div class="variant-price">
+       <strong>${number(v.pointsCost)} pts</strong>
+       <button data-request-reward="${escapeHTML(r.id)}" data-variant="${escapeHTML(id)}" ${enabled&&state.uid?"":"disabled"}>
+        ${!state.uid?"Sign in":enabled?"Request":"Unavailable"}
+       </button>
+      </div>
+     </div>`;
+    }).join("")||'<div class="empty">No packages have been added yet.</div>'}
+   </div>
+   <p class="foot">Submitting a request does not automatically deduct points or deliver the reward. Your request will be recorded for review.</p>
+  </div>`;
+ history.replaceState({}, "", `reward-vault.html?reward=${encodeURIComponent(id)}`);
+}
+
+function hideDetail(){
+ $("detailSection").classList.add("hidden");
+ $("catalogue").classList.remove("hidden");
+ history.replaceState({}, "", "reward-vault.html");
+}
+
+function renderEvents(){
+ const now=Date.now();
+ const visible=state.events.filter(e=>e.active!==false);
+ if(!visible.length){
+  $("eventsOutput").innerHTML='<div class="empty">There are no published events at the moment.</div>';
+  return;
+ }
+
+ $("eventsOutput").innerHTML=visible.map(e=>{
+  const start=Number(e.startAt)||0;
+  const end=Number(e.endAt)||0;
+  let status="Upcoming";
+  if(now>=start&&now<=end)status="Live";
+  if(now>end)status="Ended";
+  return `<article class="event-card">
+   <div class="cardtop">
+    <h3>${escapeHTML(e.title||"Event")}</h3>
+    <span class="badge ${status==="Live"?"available":""}">${status}</span>
+   </div>
+   <p>${escapeHTML(e.details||"")}</p>
+   <div class="event-meta">
+    Starts: ${escapeHTML(safeDate(start))}<br>
+    Ends: ${escapeHTML(safeDate(end))}<br>
+    ${status==="Live"?`Time remaining: ${escapeHTML(timeRemaining(end-now))}`:""}
+   </div>
+   <details style="margin-top:12px">
+    <summary>Read event rules</summary>
+    <p>${escapeHTML(e.rules||"No rules supplied.")}</p>
+   </details>
+  </article>`;
+ }).join("");
+}
+
+function timeRemaining(ms){
+ if(ms<=0)return "Ended";
+ const days=Math.floor(ms/86400000);
+ const hours=Math.floor(ms%86400000/3600000);
+ const minutes=Math.floor(ms%3600000/60000);
+ return `${days}d ${hours}h ${minutes}m`;
+}
+
+async function loadHistory(uid){
+ const snap=await get(ref(database,`rewardRequests/${uid}`));
+ if(uid!==state.uid)return;
+ const data=snap.val()||{};
+ const rows=Object.entries(data).map(([id,v])=>({...v,id}));
+ rows.sort((a,b)=>Number(b.createdAt||0)-Number(a.createdAt||0));
+ if(!rows.length){
+  $("historyOutput").textContent="No redemption requests yet.";
+  return;
+ }
+ $("historyOutput").innerHTML=rows.map(r=>`
+  <div class="historyrow">
+   <div><strong>${escapeHTML(r.rewardName||"Reward request")}</strong>
+    <p>${escapeHTML(safeDate(r.createdAt))} · ${number(r.pointsCost)} points</p>
+   </div>
+   <span>${escapeHTML(r.status||"pending")}</span>
+  </div>`).join("");
+}
+
+let requestBusy=false;
+
+async function requestReward(rewardId,variantId,button){
+ if(!state.uid||!auth.currentUser){toast("Please sign in first.");return;}
+ if(requestBusy)return;
+ const reward=state.rewards.find(r=>r.id===rewardId);
+ const variant=reward?.variants?.[variantId];
+ if(!reward||!variant||!reward.available||!variant.available){
+  toast("This package is not available.");return;
+ }
+ const cost=Number(variant.pointsCost);
+ if(!Number.isSafeInteger(cost)||cost<=0){
+  toast("This package has an invalid price.");return;
+ }
+ if(!confirm(`Request ${reward.name} — ${variant.name} for ${number(cost)} points?\n\nThis will submit a request for review. Points will not be deducted automatically.`))return;
+
+ requestBusy=true;
+ if(button){button.disabled=true;button.textContent="Submitting…";}
+ try{
+  const user=auth.currentUser;
+  if(user.uid!==state.uid)throw new Error("Your session changed. Please sign in again.");
+  const snap=await get(ref(database,`users/${user.uid}`));
+  const account=snap.val()||{};
+  const progress=account.progress||account.account?.progress||{};
+  const points=Number(progress.points??account.points??0);
+  if(!Number.isFinite(points)||points<cost){
+   throw new Error(`Insufficient points. Your balance is ${number(points)}.`);
+  }
+  const requestRef=push(ref(database,`rewardRequests/${user.uid}`));
+  await set(requestRef,{
+   requestId:requestRef.key,
+   uid:user.uid,
+   rewardId,
+   rewardName:`${reward.name} — ${variant.name}`,
+   rewardType:"catalogue",
+   variantId,
+   variantName:variant.name,
+   pointsCost:cost,
+   status:"pending",
+   createdAt:Date.now()
   });
+  toast("Request submitted for review.");
+  await loadHistory(user.uid);
+ }catch(error){
+  console.error(error);
+  toast(error.message||"Could not submit the request.");
+ }finally{
+  requestBusy=false;
+  const current=document.querySelector(`[data-request-reward="${CSS.escape(rewardId)}"][data-variant="${CSS.escape(variantId)}"]`);
+  if(current)current.disabled=!state.uid||!reward.available||!variant.available;
+ }
 }
 
-function renderCard(reward) {
-  const available = reward.status === "available";
-
-  const buttonText = !available
-    ? "Coming soon"
-    : state.uid
-      ? "Request reward"
-      : "Sign in to redeem";
-
-  return `
-    <article class="card">
-      <div class="cardtop">
-        <div class="producticon">${escapeHTML(reward.icon)}</div>
-
-        <span class="badge ${available ? "available" : ""}">
-          ${available ? "Available" : "Coming soon"}
-        </span>
-      </div>
-
-      <h3>${escapeHTML(reward.name)}</h3>
-      <p class="desc">${escapeHTML(reward.desc)}</p>
-
-      <div class="cat">
-        ${escapeHTML(categoryNames[reward.cat] || "Other")}
-        · ${available ? "Internal reward" : "External / planned reward"}
-      </div>
-
-      <div class="cardfoot">
-        <div class="cost">
-          ${formatNumber(reward.cost)} pts
-          <small>Catalogue cost</small>
-        </div>
-
-        <button type="button"
-          data-reward-id="${escapeHTML(reward.id)}"
-          ${available && state.uid ? "" : "disabled"}>
-          ${buttonText}
-        </button>
-      </div>
-    </article>
-  `;
+function addPackageRow(name="",cost=""){
+ const row=document.createElement("div");
+ row.className="package-row";
+ row.innerHTML=`
+  <input class="package-name" maxlength="90" placeholder="Package name" value="${escapeHTML(name)}" required>
+  <input class="package-cost" type="number" min="1" step="1" placeholder="Points" value="${escapeHTML(cost)}" required>
+  <button type="button" class="danger remove-package">×</button>`;
+ row.querySelector(".remove-package").addEventListener("click",()=>row.remove());
+ $("packageRows").appendChild(row);
 }
 
-function render() {
-  const list = filteredRewards();
-
-  $("count").textContent =
-    `${list.length} reward${list.length === 1 ? "" : "s"}`;
-
-  if (!list.length) {
-    $("catalogueOutput").innerHTML =
-      '<div class="empty">No rewards match. Try another search or filter.</div>';
-    return;
-  }
-
-  let groups;
-
-  if (state.faction === "all") {
-    groups = ["readers","gamers","movie-lovers","shared"];
-  } else if (
-    state.faction === "independent" ||
-    state.faction === "shared"
-  ) {
-    groups = ["shared"];
-  } else {
-    groups = [state.faction];
-  }
-
-  $("catalogueOutput").innerHTML = groups.map(faction => {
-    const items = list.filter(reward =>
-      reward.f.includes(faction)
-    );
-
-    if (!items.length) return "";
-
-    const info = factionMeta[faction];
-
-    return `
-      <section>
-        <div class="strip">
-          <div class="icon">${info[0]}</div>
-
-          <div>
-            <h3>${info[1]}</h3>
-            <p>${info[2]}</p>
-          </div>
-
-          <div class="spacer"></div>
-          <span class="count">${items.length} items</span>
-        </div>
-
-        <div class="grid">
-          ${items.map(renderCard).join("")}
-        </div>
-      </section>
-    `;
-  }).join("");
+function clearRewardForm(){
+ $("rewardForm").reset();
+ $("editingRewardId").value="";
+ $("rewardIcon").value="🎁";
+ $("packageRows").innerHTML="";
+ addPackageRow();
+ $("rewardFormHeading").textContent="Create a Reward";
+ $("saveRewardButton").textContent="Save Reward";
 }
 
-function renderHistory(rows) {
-  if (!rows.length) {
-    $("historyOutput").textContent = "No redemption requests yet.";
-    return;
-  }
-
-  rows.sort((a, b) =>
-    Number(b.createdAt || 0) - Number(a.createdAt || 0)
-  );
-
-  $("historyOutput").innerHTML = rows.map(request => {
-    const name = escapeHTML(request.rewardName || "Reward request");
-
-    const timestamp = Number(request.createdAt);
-    const date = Number.isFinite(timestamp) && timestamp > 0
-      ? new Date(timestamp).toLocaleString()
-      : "Date unavailable";
-
-    const cost = formatNumber(request.pointsCost);
-    const status = escapeHTML(request.status || "pending");
-
-    return `
-      <div class="historyrow">
-        <div>
-          <strong>${name}</strong>
-          <p>${escapeHTML(date)} · ${cost} points</p>
-        </div>
-
-        <span>${status}</span>
-      </div>
-    `;
-  }).join("");
+function editReward(id){
+ const r=state.rewards.find(x=>x.id===id);
+ if(!r){toast("Reward not found.");return;}
+ $("editingRewardId").value=r.id;
+ $("rewardName").value=r.name;
+ $("rewardIcon").value=r.icon;
+ $("rewardCategory").value=r.category;
+ $("rewardFaction").value=(r.factions||["shared"])[0];
+ $("rewardDescription").value=r.description;
+ $("rewardAvailable").value=String(r.available);
+ $("packageRows").innerHTML="";
+ Object.values(r.variants||{}).forEach(v=>addPackageRow(v.name,v.pointsCost));
+ if(!$("packageRows").children.length)addPackageRow();
+ $("rewardFormHeading").textContent="Edit Reward";
+ $("saveRewardButton").textContent="Update Reward";
+ $("rewardForm").scrollIntoView({behavior:"smooth",block:"start"});
 }
 
-async function loadHistory(uid) {
-  if (!uid || uid !== state.uid) return;
+async function saveReward(event){
+ event.preventDefault();
+ if(!state.admin)return;
+ const name=$("rewardName").value.trim();
+ const id=$("editingRewardId").value||slug(name);
+ const description=$("rewardDescription").value.trim();
+ const icon=$("rewardIcon").value.trim()||"🎁";
+ const category=$("rewardCategory").value;
+ const faction=$("rewardFaction").value;
+ const available=$("rewardAvailable").value==="true";
+ if(!id||!name||!description){toast("Complete the reward details.");return;}
 
-  try {
-    const snapshot = await get(
-      ref(database, `rewardRequests/${uid}`)
-    );
-
-    if (uid !== state.uid) return;
-
-    const value = snapshot.val() || {};
-
-    const rows = Object.entries(value)
-      .filter(([, item]) =>
-        item && typeof item === "object"
-      )
-      .map(([requestId, item]) => ({
-        ...item,
-        requestId
-      }));
-
-    renderHistory(rows);
-
-  } catch (error) {
-    console.error("Could not load redemption history:", error);
-
-    if (uid === state.uid) {
-      $("historyOutput").textContent =
-        "History unavailable. Check Firebase Realtime Database rules.";
-    }
+ const rows=[...$("packageRows").querySelectorAll(".package-row")];
+ if(!rows.length){toast("Add at least one package.");return;}
+ const variants={};
+ for(let i=0;i<rows.length;i++){
+  const packageName=rows[i].querySelector(".package-name").value.trim();
+  const cost=Number(rows[i].querySelector(".package-cost").value);
+  if(!packageName||!Number.isSafeInteger(cost)||cost<=0){
+   toast("Every package needs a name and a valid points price.");return;
   }
+  variants[`package-${i+1}`]={
+   name:packageName,
+   pointsCost:cost,
+   available
+  };
+ }
+ try{
+  const existing=state.rewards.find(r=>r.id===id);
+  const payload={
+   id,name,icon,category,
+   factions:[faction],
+   description,
+   available,
+   variants,
+   createdAt:existing?.createdAt||Date.now(),
+   updatedAt:Date.now()
+  };
+  await set(ref(database,`rewardCatalogue/${id}`),payload);
+  toast("Reward saved successfully.");
+  clearRewardForm();
+  await loadRewards();
+ }catch(error){
+  console.error(error);
+  toast("Could not save reward. Check Firebase rules.");
+ }
 }
 
-let redemptionInProgress = false;
-
-async function requestReward(rewardId, button) {
-  if (!state.uid || !auth.currentUser) {
-    toast("Please sign in before requesting a reward.");
-    return;
-  }
-
-  if (redemptionInProgress) return;
-
-  const reward = rewards.find(item =>
-    item.id === rewardId
-  );
-
-  if (!reward || !internalIds.has(reward.id)) {
-    toast("This reward is not currently available.");
-    return;
-  }
-
-  const user = auth.currentUser;
-
-  if (user.uid !== state.uid) {
-    toast("Your session changed. Please sign in again.");
-    return;
-  }
-
-  const confirmed = window.confirm(
-    `Request ${reward.name} for ${formatNumber(reward.cost)} points?\n\n` +
-    "This creates a pending request. It does not deduct points or grant the reward."
-  );
-
-  if (!confirmed) return;
-
-  redemptionInProgress = true;
-
-  if (button) {
-    button.disabled = true;
-    button.textContent = "Submitting…";
-  }
-
-  try {
-    const accountSnapshot = await get(
-      ref(database, `users/${user.uid}`)
-    );
-
-    if (user.uid !== state.uid || !auth.currentUser ||
-        auth.currentUser.uid !== user.uid) {
-      throw new Error("Your session changed. Please try again.");
-    }
-
-    if (!accountSnapshot.exists()) {
-      throw new Error("Your account record could not be found.");
-    }
-
-    const account = accountSnapshot.val() || {};
-
-    const progress =
-      account.progress ||
-      account.account?.progress ||
-      {};
-
-    const points = Number(
-      progress.points ?? account.points ?? 0
-    );
-
-    if (!Number.isFinite(points) || points < 0) {
-      throw new Error("Your points balance is invalid.");
-    }
-
-    if (points < reward.cost) {
-      throw new Error(
-        `You need ${formatNumber(reward.cost)} points, but have ${formatNumber(points)}.`
-      );
-    }
-
-    const requestRef = push(
-      ref(database, `rewardRequests/${user.uid}`)
-    );
-
-    await set(requestRef, {
-      requestId:requestRef.key,
-      uid:user.uid,
-      rewardId:reward.id,
-      rewardName:reward.name,
-      rewardType:"internal",
-      pointsCost:reward.cost,
-      status:"pending",
-      createdAt:Date.now()
-    });
-
-    toast("Your request has been submitted for review.");
-
-    await loadHistory(user.uid);
-
-  } catch (error) {
-    console.error("Reward request failed:", error);
-
-    toast(
-      error?.message || "Unable to submit your request."
-    );
-
-  } finally {
-    redemptionInProgress = false;
-
-    if (state.uid) {
-      render();
-    }
-  }
+async function deleteReward(id){
+ if(!state.admin)return;
+ const r=state.rewards.find(x=>x.id===id);
+ if(!r||!confirm(`Delete "${r.name}" from the dynamic catalogue?`))return;
+ try{
+  await remove(ref(database,`rewardCatalogue/${id}`));
+  toast("Reward removed from the dynamic catalogue.");
+  await loadRewards();
+ }catch(error){
+  console.error(error);
+  toast("Could not delete reward. Check Firebase rules.");
+ }
 }
 
-$("catalogueOutput").addEventListener("click", event => {
-  const button = event.target.closest("[data-reward-id]");
+function renderAdminRewards(){
+ if(!state.admin)return;
+ const dynamic=state.rewards.filter(r=>!r.legacy);
+ if(!dynamic.length){
+  $("adminRewardsList").textContent="No administrator-created rewards yet.";
+  return;
+ }
+ $("adminRewardsList").innerHTML=dynamic.map(r=>`
+  <div class="historyrow">
+   <div><strong>${escapeHTML(r.icon)} ${escapeHTML(r.name)}</strong>
+    <p>${Object.keys(r.variants||{}).length} package(s) · ${r.available?"Available":"Coming soon"}</p>
+   </div>
+   <div class="admin-actions">
+    <button class="secondary" data-edit-reward="${escapeHTML(r.id)}">Edit</button>
+    <button class="danger" data-delete-reward="${escapeHTML(r.id)}">Delete</button>
+   </div>
+  </div>`).join("");
+}
 
-  if (!button || button.disabled) return;
+function toInputDate(ms){
+ const d=new Date(Number(ms));
+ const local=new Date(d.getTime()-d.getTimezoneOffset()*60000);
+ return local.toISOString().slice(0,16);
+}
 
-  requestReward(button.dataset.rewardId, button);
-});
+function clearEventForm(){
+ $("eventForm").reset();
+ $("editingEventId").value="";
+}
 
-document.querySelectorAll(".tab").forEach(button => {
-  button.addEventListener("click", () => {
-    document.querySelectorAll(".tab").forEach(tab => {
-      tab.classList.remove("active");
-    });
+function editEvent(id){
+ const e=state.events.find(x=>x.id===id);
+ if(!e)return;
+ $("editingEventId").value=id;
+ $("eventTitle").value=e.title||"";
+ $("eventDetails").value=e.details||"";
+ $("eventRules").value=e.rules||"";
+ $("eventStart").value=toInputDate(e.startAt);
+ $("eventEnd").value=toInputDate(e.endAt);
+ $("eventActive").value=String(e.active!==false);
+ $("eventForm").scrollIntoView({behavior:"smooth",block:"start"});
+}
 
-    button.classList.add("active");
-
-    state.faction = button.dataset.faction;
-
-    render();
+async function saveEvent(event){
+ event.preventDefault();
+ if(!state.admin)return;
+ const title=$("eventTitle").value.trim();
+ const details=$("eventDetails").value.trim();
+ const rules=$("eventRules").value.trim();
+ const startAt=new Date($("eventStart").value).getTime();
+ const endAt=new Date($("eventEnd").value).getTime();
+ if(!title||!details||!rules||!Number.isFinite(startAt)||!Number.isFinite(endAt)||endAt<=startAt){
+  toast("Enter valid event details and an end time after the start time.");return;
+ }
+ const id=$("editingEventId").value||`${slug(title)}-${Date.now().toString(36)}`;
+ try{
+  const existing=state.events.find(e=>e.id===id);
+  await set(ref(database,`rewardEvents/${id}`),{
+   id,title,details,rules,startAt,endAt,
+   active:$("eventActive").value==="true",
+   createdAt:existing?.createdAt||Date.now(),
+   updatedAt:Date.now()
   });
+  toast("Event saved successfully.");
+  clearEventForm();
+  await loadEvents();
+ }catch(error){
+  console.error(error);
+  toast("Could not save event. Check Firebase rules.");
+ }
+}
+
+async function deleteEvent(id){
+ if(!state.admin)return;
+ const e=state.events.find(x=>x.id===id);
+ if(!e||!confirm(`Delete event "${e.title}"?`))return;
+ try{
+  await remove(ref(database,`rewardEvents/${id}`));
+  toast("Event deleted.");
+  await loadEvents();
+ }catch(error){
+  console.error(error);
+  toast("Could not delete event. Check Firebase rules.");
+ }
+}
+
+function renderAdminEvents(){
+ if(!state.admin)return;
+ if(!state.events.length){
+  $("adminEventsList").textContent="No events have been created yet.";
+  return;
+ }
+ $("adminEventsList").innerHTML=state.events.map(e=>`
+  <div class="historyrow">
+   <div><strong>${escapeHTML(e.title)}</strong>
+    <p>${escapeHTML(safeDate(e.startAt))} — ${escapeHTML(safeDate(e.endAt))}</p>
+   </div>
+   <div class="admin-actions">
+    <button class="secondary" data-edit-event="${escapeHTML(e.id)}">Edit</button>
+    <button class="danger" data-delete-event="${escapeHTML(e.id)}">Delete</button>
+   </div>
+  </div>`).join("");
+}
+
+$("catalogueOutput").addEventListener("click",event=>{
+ const button=event.target.closest("[data-open-reward]");
+ if(button)showDetail(button.dataset.openReward);
 });
 
-$("search").addEventListener("input", event => {
-  state.search = event.target.value.trim().toLowerCase();
-  render();
+$("detailOutput").addEventListener("click",event=>{
+ const button=event.target.closest("[data-request-reward]");
+ if(button)requestReward(button.dataset.requestReward,button.dataset.variant,button);
 });
 
-$("category").addEventListener("change", event => {
-  state.category = event.target.value;
-  render();
+$("backButton").addEventListener("click",hideDetail);
+
+$("packageRows").addEventListener("click",event=>{
+ if(event.target.closest(".remove-package")){
+  event.target.closest(".package-row").remove();
+ }
 });
 
-$("availability").addEventListener("change", event => {
-  state.availability = event.target.value;
-  render();
+$("addPackageButton").addEventListener("click",()=>addPackageRow());
+$("rewardForm").addEventListener("submit",saveReward);
+$("cancelRewardEdit").addEventListener("click",clearRewardForm);
+$("eventForm").addEventListener("submit",saveEvent);
+$("cancelEventEdit").addEventListener("click",clearEventForm);
+
+$("adminRewardsList").addEventListener("click",event=>{
+ const edit=event.target.closest("[data-edit-reward]");
+ const del=event.target.closest("[data-delete-reward]");
+ if(edit)editReward(edit.dataset.editReward);
+ if(del)deleteReward(del.dataset.deleteReward);
 });
 
-let authListenerVersion = 0;
-
-onAuthStateChanged(auth, async user => {
-  const listenerVersion = ++authListenerVersion;
-
-  state.uid = user?.uid || null;
-  state.profile = {};
-
-  if (!user) {
-    $("points").textContent = "Sign in";
-    $("lifetime").textContent = "—";
-    $("faction").textContent = "Independent";
-
-    $("accountStatus").textContent =
-      "Browsing as a guest. Sign in to view your balance and requests.";
-
-    $("historyOutput").textContent =
-      "Sign in to view redemption history.";
-
-    render();
-    return;
-  }
-
-  $("accountStatus").textContent = "Loading your account…";
-  $("historyOutput").textContent = "Loading redemption history…";
-
-  render();
-
-  try {
-    const snapshot = await get(
-      ref(database, `users/${user.uid}`)
-    );
-
-    if (listenerVersion !== authListenerVersion ||
-        state.uid !== user.uid) {
-      return;
-    }
-
-    state.profile = snapshot.val() || {};
-
-    const progress =
-      state.profile.progress ||
-      state.profile.account?.progress ||
-      {};
-
-    const points = progress.points ??
-      state.profile.points ??
-      0;
-
-    const lifetime = progress.lifetimePoints ??
-      progress.totalPointsEarned ??
-      null;
-
-    $("points").textContent = formatNumber(points);
-
-    $("lifetime").textContent =
-      lifetime === null
-        ? "Not recorded"
-        : formatNumber(lifetime);
-
-    const faction = getUserFaction();
-
-    $("faction").textContent =
-      factionLabels[faction] || "Independent";
-
-    $("accountStatus").textContent =
-      `Signed in as ${user.displayName || user.email || "student"}.`;
-
-    await loadHistory(user.uid);
-
-  } catch (error) {
-    console.error("Account data could not be loaded:", error);
-
-    if (listenerVersion === authListenerVersion &&
-        state.uid === user.uid) {
-      $("accountStatus").textContent =
-        "Signed in, but account data could not be loaded. Check Firebase Database rules.";
-
-      $("historyOutput").textContent =
-        "History unavailable. Check Firebase Database rules.";
-    }
-
-  } finally {
-    if (listenerVersion === authListenerVersion &&
-        state.uid === user.uid) {
-      render();
-    }
-  }
+$("adminEventsList").addEventListener("click",event=>{
+ const edit=event.target.closest("[data-edit-event]");
+ const del=event.target.closest("[data-delete-event]");
+ if(edit)editEvent(edit.dataset.editEvent);
+ if(del)deleteEvent(del.dataset.deleteEvent);
 });
 
-render();
+document.querySelectorAll(".tab").forEach(button=>{
+ button.addEventListener("click",()=>{
+  document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));
+  button.classList.add("active");
+  state.faction=button.dataset.faction;
+  renderCatalogue();
+ });
+});
+
+$("search").addEventListener("input",event=>{
+ state.search=event.target.value.trim().toLowerCase();
+ renderCatalogue();
+});
+$("category").addEventListener("change",event=>{
+ state.category=event.target.value;renderCatalogue();
+});
+$("availability").addEventListener("change",event=>{
+ state.availability=event.target.value;renderCatalogue();
+});
+
+onAuthStateChanged(auth,async user=>{
+ state.uid=user?.uid||null;
+ state.admin=!!user&&user.uid===ADMIN_UID;
+ state.profile={};
+
+ $("adminSection").classList.toggle("hidden",!state.admin);
+
+ if(!user){
+  $("points").textContent="Sign in";
+  $("lifetime").textContent="—";
+  $("faction").textContent="Independent";
+  $("accountStatus").textContent="Browsing as a guest. Sign in to view your balance and requests.";
+  $("historyOutput").textContent="Sign in to view redemption history.";
+  renderCatalogue();
+  return;
+ }
+
+ $("accountStatus").textContent="Loading your account…";
+ try{
+  const snap=await get(ref(database,`users/${user.uid}`));
+  if(state.uid!==user.uid)return;
+  state.profile=snap.val()||{};
+  const progress=state.profile.progress||state.profile.account?.progress||{};
+  $("points").textContent=number(progress.points??state.profile.points??0);
+  const lifetime=progress.lifetimePoints??progress.totalPointsEarned;
+  $("lifetime").textContent=lifetime==null?"Not recorded":number(lifetime);
+  $("faction").textContent=factionLabels[factionOf()]||"Independent";
+  $("accountStatus").textContent=`Signed in as ${user.displayName||user.email||"student"}.`;
+  await loadHistory(user.uid);
+ }catch(error){
+  console.error(error);
+  $("accountStatus").textContent="Signed in, but account data could not be loaded.";
+ }
+
+ if(state.admin){
+  toast("Administrator controls enabled.");
+ }
+ renderCatalogue();
+});
+
+addPackageRow();
+
+try{
+ await Promise.all([loadRewards(),loadEvents()]);
+}catch(error){
+ console.error("Reward Vault data load error:",error);
+ $("catalogueOutput").innerHTML='<div class="empty">Could not load the reward catalogue. Check your Firebase connection and database rules.</div>';
+ $("eventsOutput").innerHTML='<div class="empty">Could not load events.</div>';
+}
+
+const requestedReward=new URLSearchParams(location.search).get("reward");
+if(requestedReward){
+ const found=state.rewards.find(r=>r.id===requestedReward);
+ if(found)showDetail(requestedReward);
+}
+
+setInterval(()=>{
+ renderEvents();
+},60000);
 </script>
 
 <!-- Monetag In-Page Advertisement -->
 <script>
 (function(s){
-    s.dataset.zone='12281506';
-    s.src='https://nap5k.com/tag.min.js';
-})(
-    [document.documentElement, document.body]
-    .filter(Boolean)
-    .pop()
-    .appendChild(document.createElement('script'))
-);
+ s.dataset.zone='12281506';
+ s.src='https://nap5k.com/tag.min.js';
+})([document.documentElement,document.body].filter(Boolean).pop().appendChild(document.createElement('script')));
 </script>
 
 <!-- Monetag Vignette Advertisement -->
 <script>
 (function(s){
-    s.dataset.zone='12306705';
-    s.src='https://n6wxm.com/vignette.min.js';
-})(
-    [document.documentElement, document.body]
-    .filter(Boolean)
-    .pop()
-    .appendChild(document.createElement('script'))
-);
+ s.dataset.zone='12306705';
+ s.src='https://n6wxm.com/vignette.min.js';
+})([document.documentElement,document.body].filter(Boolean).pop().appendChild(document.createElement('script')));
 </script>
+
 </body>
 </html>
