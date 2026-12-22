@@ -2,214 +2,625 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#11111b">
+    <title>Study Plan | Hysteria's Cure</title>
 
-  <title>Study Plan | Hysteria's Cure</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/faction-themes.css">
 
-  <link rel="stylesheet" href="css/style.css">
-  <link rel="stylesheet" href="css/faction-themes.css">
+    <style>
+        * { box-sizing: border-box; }
 
-  <style>
-    .plan-container {
-      width: min(100% - 32px, 850px);
-      margin: 40px auto;
-    }
+        .plan-container {
+            width: min(850px, 92%);
+            margin: 35px auto 60px;
+        }
 
-    .plan-heading {
-      text-align: center;
-      margin-bottom: 28px;
-    }
+        .plan-heading {
+            text-align: center;
+            margin-bottom: 28px;
+        }
 
-    .plan-card {
-      padding: 22px;
-      margin-bottom: 18px;
-      border-radius: 14px;
-      background: var(--bg-card, #1b1b2a);
-      color: var(--text-primary, #f4f2ff);
-      border: 1px solid var(--border, rgba(255,255,255,.1));
-    }
+        .plan-card {
+            padding: 22px;
+            margin-bottom: 20px;
+            border-radius: 14px;
+            background: var(--bg-card, #1b1b2a);
+            color: var(--text-primary, #f4f2ff);
+            border: 1px solid var(--border, rgba(255,255,255,.1));
+        }
 
-    .plan-card p {
-      color: var(--text-secondary, #aaa9c0);
-      line-height: 1.6;
-    }
+        .plan-card p {
+            color: var(--text-secondary, #aaa9c0);
+            line-height: 1.6;
+        }
 
-    .plan-form {
-      display: grid;
-      gap: 14px;
-    }
+        .plan-form {
+            display: grid;
+            gap: 14px;
+        }
 
-    .plan-form label {
-      display: grid;
-      gap: 6px;
-    }
+        .plan-form label {
+            display: grid;
+            gap: 6px;
+        }
 
-    .plan-form input,
-    .plan-form select,
-    .plan-form textarea {
-      width: 100%;
-      box-sizing: border-box;
-      padding: 11px;
-      border-radius: 8px;
-      border: 1px solid var(--border, #777);
-      background: var(--bg-secondary, #151521);
-      color: var(--text-primary, #f4f2ff);
-    }
+        .plan-form input,
+        .plan-form select,
+        .plan-form textarea {
+            width: 100%;
+            padding: 11px;
+            border-radius: 8px;
+            border: 1px solid var(--border, #777);
+            background: var(--bg-secondary, #151521);
+            color: var(--text-primary, #f4f2ff);
+            font: inherit;
+        }
 
-    .plan-form button {
-      padding: 12px;
-      border: none;
-      border-radius: 8px;
-      background: var(--accent, #a78bfa);
-      color: white;
-      cursor: pointer;
-    }
+        .plan-form button,
+        .task-actions button {
+            padding: 11px 15px;
+            border: none;
+            border-radius: 8px;
+            background: var(--accent, #8060d0);
+            color: white;
+            cursor: pointer;
+            font: inherit;
+        }
 
-    .task-item {
-      margin: 12px 0;
-      padding: 12px;
-      border-radius: 8px;
-      background: var(--bg-secondary, #151521);
-      overflow-wrap: anywhere;
-    }
-  </style>
+        button:disabled {
+            opacity: .6;
+            cursor: wait;
+        }
+
+        .task-item {
+            margin: 14px 0;
+            padding: 16px;
+            border-radius: 10px;
+            background: var(--bg-secondary, #151521);
+            overflow-wrap: anywhere;
+            border: 1px solid var(--border, rgba(255,255,255,.1));
+        }
+
+        .task-item.completed {
+            opacity: .7;
+        }
+
+        .task-item.completed h3 {
+            text-decoration: line-through;
+        }
+
+        .task-item h3 {
+            margin-top: 0;
+        }
+
+        .task-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 9px;
+            margin-top: 14px;
+        }
+
+        .task-actions .delete-button {
+            background: #a33b4b;
+        }
+
+        .task-actions .complete-button {
+            background: #287b58;
+        }
+
+        .plan-stats {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-bottom: 18px;
+        }
+
+        .stat {
+            flex: 1;
+            min-width: 100px;
+            padding: 13px;
+            border-radius: 9px;
+            background: var(--bg-secondary, #151521);
+            text-align: center;
+        }
+
+        .stat strong {
+            display: block;
+            font-size: 22px;
+            margin-bottom: 4px;
+        }
+
+        #plan-status {
+            padding: 12px 0;
+            line-height: 1.5;
+        }
+
+        .priority {
+            font-weight: bold;
+        }
+
+        .empty-message {
+            text-align: center;
+            padding: 20px;
+        }
+    </style>
 </head>
 
 <body>
-  <header class="site-header">
+
+<header class="site-header">
     <h2>Hysteria's Cure</h2>
     <nav>
-      <a href="index.html">Home</a>
-      <a href="student-dashboard.html">Dashboard</a>
-      <a href="practice.html">Practice</a>
-      <a href="learning-library.html">Library</a>
-      <a href="levels.html">Levels</a>
+        <a href="index.html">Home</a>
+        <a href="student-dashboard.html">Dashboard</a>
+        <a href="practice.html">Practice</a>
+        <a href="learning-library.html">Library</a>
+        <a href="levels.html">Levels</a>
     </nav>
-  </header>
+</header>
 
-  <main class="plan-container">
+<main class="plan-container">
+
     <section class="plan-heading">
-      <h1>Study Plan</h1>
-      <p>Organise your subjects, topics and study priorities.</p>
+        <h1>My Study Plan</h1>
+        <p>Organise your learning, manage your priorities and track your progress.</p>
     </section>
 
     <section class="plan-card">
-      <h2>Add a Study Task</h2>
+        <h2>Study Overview</h2>
 
-      <form id="plan-form" class="plan-form">
-        <label>
-          Subject
-          <input
-            id="subject"
-            type="text"
-            placeholder="e.g. Biology"
-            required
-          >
-        </label>
+        <div class="plan-stats">
+            <div class="stat">
+                <strong id="total-tasks">0</strong>
+                <span>Total Tasks</span>
+            </div>
 
-        <label>
-          Topic
-          <input
-            id="topic"
-            type="text"
-            placeholder="e.g. Excretion"
-            required
-          >
-        </label>
+            <div class="stat">
+                <strong id="completed-tasks">0</strong>
+                <span>Completed</span>
+            </div>
 
-        <label>
-          Priority
-          <select id="priority">
-            <option value="High">High</option>
-            <option value="Medium" selected>Medium</option>
-            <option value="Low">Low</option>
-          </select>
-        </label>
-
-        <label>
-          Study notes (optional)
-          <textarea
-            id="notes"
-            rows="3"
-            placeholder="What do you need to cover?"
-          ></textarea>
-        </label>
-
-        <button type="submit">Add Task</button>
-      </form>
+            <div class="stat">
+                <strong id="pending-tasks">0</strong>
+                <span>Pending</span>
+            </div>
+        </div>
     </section>
 
     <section class="plan-card">
-      <h2>My Study Tasks</h2>
-      <p id="empty-message">No tasks added yet.</p>
-      <div id="task-list"></div>
+        <h2>Add a Study Task</h2>
+
+        <form id="plan-form" class="plan-form">
+
+            <label>
+                Subject
+                <input
+                    id="subject"
+                    type="text"
+                    maxlength="80"
+                    placeholder="e.g. Biology"
+                    required
+                >
+            </label>
+
+            <label>
+                Topic
+                <input
+                    id="topic"
+                    type="text"
+                    maxlength="120"
+                    placeholder="e.g. Excretion"
+                    required
+                >
+            </label>
+
+            <label>
+                Priority
+                <select id="priority">
+                    <option value="High">High</option>
+                    <option value="Medium" selected>Medium</option>
+                    <option value="Low">Low</option>
+                </select>
+            </label>
+
+            <label>
+                Study Notes
+                <textarea
+                    id="notes"
+                    rows="3"
+                    maxlength="1000"
+                    placeholder="What do you need to cover?"
+                ></textarea>
+            </label>
+
+            <button type="submit" id="add-task-button">
+                Add Study Task
+            </button>
+
+        </form>
     </section>
 
     <section class="plan-card">
-      <h2>Personalised Study Planning</h2>
-      <p>
-        Future updates can use your performance, weak topics,
-        available study time and target level to recommend what
-        to study next.
-      </p>
-      <p>
-        Tasks on this page are currently stored only in this
-        open page. They are not saved to your account.
-      </p>
+        <h2>My Tasks</h2>
+
+        <p id="plan-status" role="status" aria-live="polite">
+            Loading your study plan...
+        </p>
+
+        <div id="task-list"></div>
     </section>
-  </main>
 
-  <script>
-    const form = document.getElementById("plan-form");
-    const taskList = document.getElementById("task-list");
-    const emptyMessage = document.getElementById("empty-message");
+</main>
 
-    form.addEventListener("submit", function (event) {
-      event.preventDefault();
+<script type="module" src="js/faction-theme.js"></script>
 
-      const subject = document.getElementById("subject").value.trim();
-      const topic = document.getElementById("topic").value.trim();
-      const priority = document.getElementById("priority").value;
-      const notes = document.getElementById("notes").value.trim();
+<script type="module">
 
-      if (!subject || !topic) return;
+import { auth, database } from "./js/firebase-client.js";
 
-      const task = document.createElement("article");
-      task.className = "task-item";
+import {
+    onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/13.0.0/firebase-auth.js";
 
-      const heading = document.createElement("h3");
-      heading.textContent = subject + " — " + topic;
+import {
+    ref,
+    get,
+    push,
+    set,
+    update,
+    remove
+} from "https://www.gstatic.com/firebasejs/13.0.0/firebase-database.js";
 
-      const priorityText = document.createElement("p");
-      priorityText.textContent = "Priority: " + priority;
 
-      task.appendChild(heading);
-      task.appendChild(priorityText);
+const form = document.getElementById("plan-form");
+const taskList = document.getElementById("task-list");
+const statusText = document.getElementById("plan-status");
 
-      if (notes) {
-        const noteText = document.createElement("p");
-        noteText.textContent = notes;
-        task.appendChild(noteText);
-      }
+const addButton = document.getElementById("add-task-button");
 
-      const removeButton = document.createElement("button");
-      removeButton.type = "button";
-      removeButton.textContent = "Remove task";
+const subjectInput = document.getElementById("subject");
+const topicInput = document.getElementById("topic");
+const priorityInput = document.getElementById("priority");
+const notesInput = document.getElementById("notes");
 
-      removeButton.addEventListener("click", function () {
-        task.remove();
-        emptyMessage.hidden = taskList.children.length > 0;
-      });
+const totalTasks = document.getElementById("total-tasks");
+const completedTasks = document.getElementById("completed-tasks");
+const pendingTasks = document.getElementById("pending-tasks");
 
-      task.appendChild(removeButton);
-      taskList.appendChild(task);
+let currentUser = null;
+let tasks = {};
+let loading = true;
 
-      emptyMessage.hidden = true;
-      form.reset();
+
+function showStatus(message) {
+    statusText.textContent = message;
+}
+
+
+function getTasksReference() {
+    return ref(
+        database,
+        `users/${currentUser.uid}/studyPlan`
+    );
+}
+
+
+function updateStatistics() {
+    const values = Object.values(tasks);
+
+    const completed = values.filter(
+        task => task.completed === true
+    ).length;
+
+    totalTasks.textContent = values.length;
+    completedTasks.textContent = completed;
+    pendingTasks.textContent = values.length - completed;
+}
+
+
+function createTaskElement(id, taskData) {
+
+    const task = document.createElement("article");
+
+    task.className = "task-item";
+
+    if (taskData.completed === true) {
+        task.classList.add("completed");
+    }
+
+    const heading = document.createElement("h3");
+
+    heading.textContent =
+        `${taskData.subject || "Subject"} — ${taskData.topic || "Topic"}`;
+
+    const priority = document.createElement("p");
+
+    priority.className = "priority";
+    priority.textContent = `Priority: ${taskData.priority || "Medium"}`;
+
+    const notes = document.createElement("p");
+
+    notes.textContent = taskData.notes
+        ? `Notes: ${taskData.notes}`
+        : "No additional notes.";
+
+    const state = document.createElement("p");
+
+    state.textContent = taskData.completed
+        ? "Status: Completed"
+        : "Status: Pending";
+
+    const actions = document.createElement("div");
+
+    actions.className = "task-actions";
+
+    const completeButton = document.createElement("button");
+
+    completeButton.type = "button";
+    completeButton.className = "complete-button";
+
+    completeButton.textContent = taskData.completed
+        ? "Mark as Pending"
+        : "Mark as Completed";
+
+    completeButton.addEventListener("click", async () => {
+
+        completeButton.disabled = true;
+
+        try {
+            const nextState = !taskData.completed;
+
+            await update(
+                ref(database, `users/${currentUser.uid}/studyPlan/${id}`),
+                {
+                    completed: nextState,
+                    updatedAt: Date.now()
+                }
+            );
+
+            tasks[id].completed = nextState;
+            tasks[id].updatedAt = Date.now();
+
+            renderTasks();
+
+            showStatus(
+                nextState
+                    ? "Task marked as completed."
+                    : "Task marked as pending."
+            );
+
+        } catch (error) {
+            console.error(error);
+
+            showStatus(
+                "Could not update the task. Check your Firebase permissions."
+            );
+
+            completeButton.disabled = false;
+        }
+
     });
-  </script>
 
-  <script type="module" src="js/faction-theme.js"></script>
+
+    const deleteButton = document.createElement("button");
+
+    deleteButton.type = "button";
+    deleteButton.className = "delete-button";
+    deleteButton.textContent = "Delete Task";
+
+    deleteButton.addEventListener("click", async () => {
+
+        const confirmed = window.confirm(
+            "Are you sure you want to delete this study task?"
+        );
+
+        if (!confirmed) return;
+
+        deleteButton.disabled = true;
+
+        try {
+
+            await remove(
+                ref(database, `users/${currentUser.uid}/studyPlan/${id}`)
+            );
+
+            delete tasks[id];
+
+            renderTasks();
+
+            showStatus("Study task deleted.");
+
+        } catch (error) {
+            console.error(error);
+
+            showStatus(
+                "Could not delete this task. Check your Firebase permissions."
+            );
+
+            deleteButton.disabled = false;
+        }
+
+    });
+
+
+    actions.appendChild(completeButton);
+    actions.appendChild(deleteButton);
+
+    task.appendChild(heading);
+    task.appendChild(priority);
+    task.appendChild(notes);
+    task.appendChild(state);
+    task.appendChild(actions);
+
+    return task;
+}
+
+
+function renderTasks() {
+
+    taskList.replaceChildren();
+
+    const entries = Object.entries(tasks);
+
+    if (entries.length === 0) {
+
+        const empty = document.createElement("p");
+
+        empty.className = "empty-message";
+        empty.textContent = "You have no study tasks yet.";
+
+        taskList.appendChild(empty);
+
+    } else {
+
+        entries.sort((a, b) => {
+            const aTime = Number(a[1].createdAt || 0);
+            const bTime = Number(b[1].createdAt || 0);
+
+            return bTime - aTime;
+        });
+
+        entries.forEach(([id, taskData]) => {
+            taskList.appendChild(
+                createTaskElement(id, taskData)
+            );
+        });
+
+    }
+
+    updateStatistics();
+}
+
+
+async function loadTasks() {
+
+    loading = true;
+    showStatus("Loading your saved study tasks...");
+
+    try {
+
+        const snapshot = await get(getTasksReference());
+
+        tasks = snapshot.exists()
+            ? snapshot.val()
+            : {};
+
+        if (!tasks || typeof tasks !== "object") {
+            tasks = {};
+        }
+
+        renderTasks();
+
+        showStatus(
+            snapshot.exists()
+                ? "Your saved study plan has been loaded."
+                : "Your study plan is empty. Add your first task."
+        );
+
+    } catch (error) {
+
+        console.error("Study plan loading error:", error);
+
+        tasks = {};
+
+        renderTasks();
+
+        showStatus(
+            "Unable to load your study plan. Firebase permissions or connection may need attention."
+        );
+
+    } finally {
+        loading = false;
+    }
+}
+
+
+form.addEventListener("submit", async event => {
+
+    event.preventDefault();
+
+    if (!currentUser || loading) {
+        showStatus("Your account is not ready. Please wait.");
+        return;
+    }
+
+    const subject = subjectInput.value.trim();
+    const topic = topicInput.value.trim();
+    const priority = priorityInput.value;
+    const notes = notesInput.value.trim();
+
+    if (!subject || !topic) {
+        showStatus("Please enter both a subject and a topic.");
+        return;
+    }
+
+    if (!["High", "Medium", "Low"].includes(priority)) {
+        showStatus("Invalid priority selected.");
+        return;
+    }
+
+    addButton.disabled = true;
+    addButton.textContent = "Saving...";
+
+    try {
+
+        const newTaskRef = push(getTasksReference());
+
+        const taskData = {
+            subject,
+            topic,
+            priority,
+            notes,
+            completed: false,
+            createdAt: Date.now(),
+            updatedAt: Date.now()
+        };
+
+        await set(newTaskRef, taskData);
+
+        tasks[newTaskRef.key] = taskData;
+
+        renderTasks();
+
+        form.reset();
+
+        showStatus("Your study task has been saved.");
+
+    } catch (error) {
+
+        console.error("Study task save error:", error);
+
+        showStatus(
+            "Could not save your task. Firebase permissions may need updating."
+        );
+
+    } finally {
+
+        addButton.disabled = false;
+        addButton.textContent = "Add Study Task";
+
+    }
+
+});
+
+
+onAuthStateChanged(auth, async user => {
+
+    if (!user) {
+        window.location.replace("login.html");
+        return;
+    }
+
+    currentUser = user;
+
+    await loadTasks();
+
+});
+
+</script>
+
 </body>
 </html>
