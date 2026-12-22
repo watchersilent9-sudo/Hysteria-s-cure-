@@ -1,10 +1,11 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#11101b">
-  <meta name="description" content="Explore the Hysteria's Cure learning levels and track your advancement.">
+  <meta name="description" content="Explore Hysteria's Cure learning levels and track your advancement.">
   <title>Levels | Hysteria's Cure</title>
 
   <link rel="stylesheet" href="css/style.css">
@@ -21,9 +22,7 @@
       --level-line: var(--border, #353148);
     }
 
-    * {
-      box-sizing: border-box;
-    }
+    * { box-sizing: border-box; }
 
     body {
       background: var(--level-bg);
@@ -40,12 +39,11 @@
       margin-bottom: 30px;
     }
 
-    .levels-heading h1 {
-      margin-bottom: 8px;
-    }
-
-    .levels-heading p {
+    .levels-heading p,
+    .level-card p,
+    .advancement-note p {
       color: var(--level-muted);
+      line-height: 1.6;
     }
 
     .current-progress {
@@ -83,9 +81,7 @@
       font-weight: 800;
     }
 
-    .hell-notice.visible {
-      display: block;
-    }
+    .hell-notice.visible { display: block; }
 
     .xp-summary {
       display: flex;
@@ -122,43 +118,55 @@
       font-size: .87rem;
     }
 
+    .advancement-action {
+      display: none;
+      margin-top: 20px;
+      padding: 15px 18px;
+      border-radius: 11px;
+      background: var(--level-accent);
+      color: #171525;
+      text-decoration: none;
+      font-weight: 850;
+      text-align: center;
+    }
+
+    .advancement-action.visible {
+      display: inline-block;
+    }
+
+    .advancement-action:hover {
+      opacity: .85;
+    }
+
     .levels-list {
       display: grid;
       gap: 15px;
     }
 
     .level-card {
-      position: relative;
       padding: 23px;
       border-radius: 15px;
       background: var(--level-card);
       color: var(--level-text);
       border: 1px solid var(--level-line);
-      transition: border-color .2s ease, background .2s ease;
+      transition: border-color .2s ease;
     }
 
     .level-card.current {
       border-color: var(--level-accent);
-      background:
-        linear-gradient(
-          120deg,
-          color-mix(in srgb, var(--level-accent) 9%, var(--level-card)),
-          var(--level-card)
-        );
     }
 
     .level-card.completed {
-      border-color: color-mix(in srgb, var(--level-accent) 35%, var(--level-line));
+      border-color: color-mix(
+        in srgb,
+        var(--level-accent) 35%,
+        var(--level-line)
+      );
     }
 
     .level-card h2 {
       margin: 0;
       font-size: 1.3rem;
-    }
-
-    .level-card p {
-      color: var(--level-muted);
-      line-height: 1.6;
     }
 
     .level-requirement {
@@ -195,14 +203,6 @@
       line-height: 1.7;
     }
 
-    .advancement-note h2 {
-      margin-top: 0;
-    }
-
-    .advancement-note p {
-      color: var(--level-muted);
-    }
-
     #levels-message {
       padding: 13px;
       margin-bottom: 18px;
@@ -211,29 +211,16 @@
       color: var(--level-muted);
     }
 
-    [hidden] {
-      display: none !important;
-    }
+    [hidden] { display: none !important; }
 
     @media (max-width: 600px) {
-      .levels-container {
-        margin-top: 25px;
-      }
-
-      .current-progress,
-      .level-card {
-        padding: 18px;
-      }
-
-      .xp-summary {
-        font-size: .82rem;
-      }
+      .levels-container { margin-top: 25px; }
+      .current-progress, .level-card { padding: 18px; }
+      .xp-summary { font-size: .82rem; }
     }
 
     @media (prefers-reduced-motion: reduce) {
-      *,
-      *::before,
-      *::after {
+      *, *::before, *::after {
         transition: none !important;
       }
     }
@@ -259,8 +246,8 @@
     <section class="levels-heading">
       <h1>Levels and Advancement</h1>
       <p>
-        Your advancement is determined by the experience
-        you accumulate through practice.
+        Accumulate XP, unlock advancement examinations,
+        and prove your mastery to reach the next level.
       </p>
     </section>
 
@@ -268,29 +255,27 @@
       Checking your progress...
     </p>
 
-    <!-- Current progression -->
-    <section class="current-progress" aria-labelledby="current-heading">
-
-      <span class="progress-label">Your current position</span>
+    <section class="current-progress">
+      <span class="progress-label">Your official position</span>
 
       <h2 class="current-level" id="current-heading">
         Loading...
       </h2>
 
       <div class="hell-notice" id="hell-notice">
-        HELL STAGE — You have entered the final stage before Hell-Mastery.
+        HELL STAGE — The final stage before Hell-Mastery.
       </div>
 
       <div class="xp-summary">
         <strong id="current-xp">0 XP</strong>
-        <span id="next-xp">Loading next milestone...</span>
+        <span id="next-xp">Loading...</span>
       </div>
 
       <div
         class="progress-track"
         id="level-progress-track"
         role="progressbar"
-        aria-label="Progress towards next level"
+        aria-label="Progress towards next advancement examination"
         aria-valuemin="0"
         aria-valuemax="100"
         aria-valuenow="0"
@@ -302,47 +287,41 @@
         Your progress will appear here.
       </p>
 
+      <a
+        href="exam.html?mode=advancement"
+        class="advancement-action"
+        id="advancement-link"
+      >
+        Take Advancement Examination
+      </a>
     </section>
 
-    <!-- All levels -->
     <section class="levels-list" aria-label="Learning levels">
 
       <article class="level-card" id="level-basic">
         <h2>Basic</h2>
-        <p>
-          Build a reliable foundation and understand
-          essential concepts.
-        </p>
+        <p>Build a reliable foundation and understand essential concepts.</p>
         <div class="level-requirement">Starting requirement: 0 XP</div>
         <span class="level-status">Locked</span>
       </article>
 
       <article class="level-card" id="level-intermediate">
         <h2>Intermediate</h2>
-        <p>
-          Apply what you have learned to increasingly
-          challenging questions.
-        </p>
+        <p>Apply what you have learned to increasingly challenging questions.</p>
         <div class="level-requirement">Required: 500 XP</div>
         <span class="level-status">Locked</span>
       </article>
 
       <article class="level-card" id="level-mastery">
         <h2>Mastery</h2>
-        <p>
-          Demonstrate strong understanding and solve
-          multi-step problems.
-        </p>
+        <p>Demonstrate strong understanding and solve multi-step problems.</p>
         <div class="level-requirement">Required: 7,500 XP</div>
         <span class="level-status">Locked</span>
       </article>
 
       <article class="level-card" id="level-genius">
         <h2>Genius</h2>
-        <p>
-          Handle advanced reasoning and unfamiliar
-          problems that demand deeper understanding.
-        </p>
+        <p>Handle advanced reasoning and unfamiliar problems.</p>
         <div class="level-requirement">Required: 30,000 XP</div>
         <span class="level-status">Locked</span>
       </article>
@@ -350,8 +329,8 @@
       <article class="level-card" id="level-hell">
         <h2>Genius — Hell Stage</h2>
         <p>
-          A demanding stage within Genius. This is the
-          final stretch before reaching Hell-Mastery.
+          A demanding stage within Genius. The final stretch
+          before Hell-Mastery.
         </p>
         <div class="level-requirement">Required: 70,000 XP</div>
         <span class="level-status">Locked</span>
@@ -359,10 +338,7 @@
 
       <article class="level-card" id="level-hell-mastery">
         <h2>Hell-Mastery</h2>
-        <p>
-          The highest established level in the current
-          progression system.
-        </p>
+        <p>The highest established level in the current progression system.</p>
         <div class="level-requirement">Required: 100,000 XP</div>
         <span class="level-status">Locked</span>
       </article>
@@ -373,20 +349,27 @@
       <h2>How advancement works</h2>
 
       <p>
-        Your XP increases when you answer practice questions
-        correctly. The amount earned depends on the difficulty
-        of the question.
+        XP is earned through practice. Different question
+        difficulties provide different amounts of experience.
       </p>
 
       <p>
-        Incorrect answers reduce your available points, but
-        they do not remove your accumulated XP.
+        Reaching an XP milestone unlocks the next advancement
+        examination. It does not automatically change your level.
       </p>
 
       <p>
-        Your level changes automatically when your XP reaches
-        the next required milestone. Hell is a stage within
-        Genius, not a separate level.
+        Every advancement examination contains 50 questions.
+        You must answer at least 35 correctly to pass.
+      </p>
+
+      <p>
+        Your official level changes only after successfully
+        passing the corresponding advancement examination.
+      </p>
+
+      <p>
+        Hell Stage is a stage within Genius, not a separate level.
       </p>
     </section>
 
@@ -404,161 +387,276 @@
       get
     } from "https://www.gstatic.com/firebasejs/13.0.0/firebase-database.js";
 
-    const levelsMessage = document.getElementById("levels-message");
-    const currentHeading = document.getElementById("current-heading");
-    const currentXp = document.getElementById("current-xp");
-    const nextXp = document.getElementById("next-xp");
-    const nextMilestone = document.getElementById("next-milestone");
-    const progressFill = document.getElementById("level-progress-fill");
-    const progressTrack = document.getElementById("level-progress-track");
-    const hellNotice = document.getElementById("hell-notice");
+    const levelsMessage =
+      document.getElementById("levels-message");
 
-    const levels = [
-      { id: "level-basic", name: "Basic", threshold: 0 },
-      { id: "level-intermediate", name: "Intermediate", threshold: 500 },
-      { id: "level-mastery", name: "Mastery", threshold: 7500 },
-      { id: "level-genius", name: "Genius", threshold: 30000 },
-      { id: "level-hell", name: "Genius — Hell Stage", threshold: 70000 },
-      { id: "level-hell-mastery", name: "Hell-Mastery", threshold: 100000 }
+    const currentHeading =
+      document.getElementById("current-heading");
+
+    const currentXp =
+      document.getElementById("current-xp");
+
+    const nextXp =
+      document.getElementById("next-xp");
+
+    const nextMilestone =
+      document.getElementById("next-milestone");
+
+    const progressFill =
+      document.getElementById("level-progress-fill");
+
+    const progressTrack =
+      document.getElementById("level-progress-track");
+
+    const hellNotice =
+      document.getElementById("hell-notice");
+
+    const advancementLink =
+      document.getElementById("advancement-link");
+
+    const thresholds = {
+      basic: 0,
+      intermediate: 500,
+      mastery: 7500,
+      genius: 30000,
+      hell: 70000,
+      hellMastery: 100000
+    };
+
+    const levelCards = [
+      {
+        id: "level-basic",
+        name: "Basic",
+        threshold: 0,
+        index: 0
+      },
+      {
+        id: "level-intermediate",
+        name: "Intermediate",
+        threshold: 500,
+        index: 1
+      },
+      {
+        id: "level-mastery",
+        name: "Mastery",
+        threshold: 7500,
+        index: 2
+      },
+      {
+        id: "level-genius",
+        name: "Genius",
+        threshold: 30000,
+        index: 3
+      },
+      {
+        id: "level-hell",
+        name: "Genius — Hell Stage",
+        threshold: 70000,
+        index: 4
+      },
+      {
+        id: "level-hell-mastery",
+        name: "Hell-Mastery",
+        threshold: 100000,
+        index: 5
+      }
     ];
 
-    function getProgression(xp) {
-      if (xp >= 100000) {
+    function getOfficialPosition(data) {
+      const level = String(data.level || "Basic");
+      const stage = String(data.stage || "Standard");
+
+      if (level === "Basic") {
         return {
-          level: "Hell-Mastery",
-          stage: "Hell-Mastery",
-          currentThreshold: 100000,
-          nextThreshold: null
+          level,
+          stage: "Standard",
+          index: 0,
+          display: "Basic",
+          threshold: thresholds.basic,
+          nextThreshold: thresholds.intermediate,
+          nextName: "Intermediate"
         };
       }
 
-      if (xp >= 70000) {
+      if (level === "Intermediate") {
         return {
-          level: "Genius",
+          level,
+          stage: "Standard",
+          index: 1,
+          display: "Intermediate",
+          threshold: thresholds.intermediate,
+          nextThreshold: thresholds.mastery,
+          nextName: "Mastery"
+        };
+      }
+
+      if (level === "Mastery") {
+        return {
+          level,
+          stage: "Standard",
+          index: 2,
+          display: "Mastery",
+          threshold: thresholds.mastery,
+          nextThreshold: thresholds.genius,
+          nextName: "Genius"
+        };
+      }
+
+      if (level === "Genius" && stage === "Hell") {
+        return {
+          level,
           stage: "Hell",
-          currentThreshold: 70000,
-          nextThreshold: 100000
+          index: 4,
+          display: "Genius — Hell Stage",
+          threshold: thresholds.hell,
+          nextThreshold: thresholds.hellMastery,
+          nextName: "Hell-Mastery"
         };
       }
 
-      if (xp >= 30000) {
+      if (level === "Genius") {
         return {
-          level: "Genius",
+          level,
           stage: "Standard",
-          currentThreshold: 30000,
-          nextThreshold: 70000
+          index: 3,
+          display: "Genius",
+          threshold: thresholds.genius,
+          nextThreshold: thresholds.hell,
+          nextName: "Genius — Hell Stage"
         };
       }
 
-      if (xp >= 7500) {
+      if (level === "Hell-Mastery") {
         return {
-          level: "Mastery",
+          level,
           stage: "Standard",
-          currentThreshold: 7500,
-          nextThreshold: 30000
+          index: 5,
+          display: "Hell-Mastery",
+          threshold: thresholds.hellMastery,
+          nextThreshold: null,
+          nextName: null
         };
       }
 
-      if (xp >= 500) {
-        return {
-          level: "Intermediate",
-          stage: "Standard",
-          currentThreshold: 500,
-          nextThreshold: 7500
-        };
-      }
-
+      // Unknown stored level: do not infer promotion from XP.
       return {
         level: "Basic",
         stage: "Standard",
-        currentThreshold: 0,
-        nextThreshold: 500
+        index: 0,
+        display: "Basic",
+        threshold: thresholds.basic,
+        nextThreshold: thresholds.intermediate,
+        nextName: "Intermediate"
       };
     }
 
-    function updateLevelCards(xp, progression) {
-      levels.forEach((level, index) => {
-        const card = document.getElementById(level.id);
+    function updateLevelCards(position) {
+      levelCards.forEach(cardData => {
+        const card = document.getElementById(cardData.id);
         const status = card.querySelector(".level-status");
 
         card.classList.remove("current", "completed");
 
-        if (xp >= level.threshold) {
-          if (level.id === "level-hell" && xp < 100000) {
-            card.classList.add("current");
-            status.textContent = "Current stage";
-          } else if (level.id === "level-hell" && xp >= 100000) {
-            card.classList.add("completed");
-            status.textContent = "Completed stage";
-          } else if (level.name === progression.level) {
-            card.classList.add("current");
-            status.textContent = "Current level";
-          } else {
-            card.classList.add("completed");
-            status.textContent = "Completed";
-          }
+        if (cardData.index < position.index) {
+          card.classList.add("completed");
+          status.textContent = "Completed";
+        } else if (cardData.index === position.index) {
+          card.classList.add("current");
+
+          status.textContent =
+            cardData.id === "level-hell"
+              ? "Current stage"
+              : "Current level";
         } else {
           status.textContent = "Locked";
         }
       });
     }
 
-    function displayProgress(xp) {
-      const progression = getProgression(xp);
+    function displayProgress(data) {
+      const xp = Math.max(0, Number(data.xp) || 0);
+      const position = getOfficialPosition(data);
 
-      const currentName = progression.stage === "Hell"
-        ? "Genius — Hell Stage"
-        : progression.level;
-
-      currentHeading.textContent = currentName;
+      currentHeading.textContent = position.display;
       currentXp.textContent = `${xp.toLocaleString()} XP`;
 
       hellNotice.classList.toggle(
         "visible",
-        progression.stage === "Hell"
+        position.stage === "Hell"
       );
 
-      if (progression.nextThreshold === null) {
+      updateLevelCards(position);
+
+      advancementLink.classList.remove("visible");
+
+      if (position.nextThreshold === null) {
         nextXp.textContent = "Highest established level";
+
         nextMilestone.textContent =
           "You have reached Hell-Mastery.";
+
         progressFill.style.width = "100%";
         progressTrack.setAttribute("aria-valuenow", "100");
-      } else {
-        const remaining = progression.nextThreshold - xp;
-        const range = progression.nextThreshold -
-          progression.currentThreshold;
 
-        const earned = xp - progression.currentThreshold;
-        const percentage = Math.min(
-          100,
-          Math.max(0, (earned / range) * 100)
-        );
-
-        progressFill.style.width = `${percentage}%`;
-        progressTrack.setAttribute(
-          "aria-valuenow",
-          Math.round(percentage)
-        );
-
-        nextXp.textContent =
-          `${remaining.toLocaleString()} XP to next milestone`;
-
-        nextMilestone.textContent =
-          `Next milestone: ${progression.nextThreshold.toLocaleString()} XP`;
-      }
-
-      updateLevelCards(xp, progression);
-    }
-
-    onAuthStateChanged(auth, async (user) => {
-      if (!user) {
-        levelsMessage.textContent =
-          "Sign in to see your personal progression.";
-        displayProgress(0);
         return;
       }
 
+      const remaining = Math.max(
+        0,
+        position.nextThreshold - xp
+      );
+
+      const range =
+        position.nextThreshold - position.threshold;
+
+      const earned = Math.max(
+        0,
+        xp - position.threshold
+      );
+
+      const percentage = Math.min(
+        100,
+        Math.max(0, (earned / range) * 100)
+      );
+
+      progressFill.style.width = `${percentage}%`;
+
+      progressTrack.setAttribute(
+        "aria-valuenow",
+        String(Math.round(percentage))
+      );
+
+      nextXp.textContent =
+        `${remaining.toLocaleString()} XP to unlock exam`;
+
+      nextMilestone.textContent =
+        `Next advancement: ${position.nextName} — ` +
+        `${position.nextThreshold.toLocaleString()} XP`;
+
+      if (xp >= position.nextThreshold) {
+        nextMilestone.textContent =
+          `You have unlocked the ${position.nextName} advancement examination.`;
+
+        advancementLink.classList.add("visible");
+      }
+    }
+
+    onAuthStateChanged(auth, async user => {
+      if (!user) {
+        levelsMessage.hidden = false;
+        levelsMessage.textContent =
+          "Sign in to see your personal progression.";
+
+        displayProgress({
+          xp: 0,
+          level: "Basic",
+          stage: "Standard"
+        });
+
+        return;
+      }
+
+      levelsMessage.hidden = false;
       levelsMessage.textContent = "Loading your progression...";
 
       try {
@@ -566,15 +664,19 @@
           ref(database, `users/${user.uid}/progress`)
         );
 
-        const data = snapshot.exists() ? snapshot.val() : {};
-        const xp = Math.max(0, Number(data.xp) || 0);
+        const data = snapshot.exists()
+          ? snapshot.val()
+          : {};
 
-        displayProgress(xp);
+        displayProgress(data);
 
         levelsMessage.hidden = true;
 
       } catch (error) {
-        console.error("Could not load level progression:", error);
+        console.error(
+          "Could not load level progression:",
+          error
+        );
 
         levelsMessage.hidden = false;
         levelsMessage.textContent =
