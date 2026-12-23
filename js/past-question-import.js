@@ -1,26 +1,4 @@
 
-/*
- * HYSTERIA'S CURE
- * Past Question PDF Importer
- *
- * Version: 1.0 — Importer Repair
- *
- * Responsibilities:
- * - Extract text from question PDFs.
- * - Preserve page references.
- * - Detect question years and question numbers.
- * - Parse four-option multiple-choice questions.
- * - Support separate answer-key PDFs.
- * - Allow manual editing before submission.
- * - Detect duplicates within the current import.
- * - Support synthetic testing without copyrighted material.
- * - Upload optional question images to Supabase.
- * - Submit records to Firebase pendingQuestions only.
- *
- * IMPORTANT:
- * This file does not publish questions directly to questionBank.
- */
-
 import { auth, database } from "./firebase-client.js";
 
 import {
@@ -30,7 +8,7 @@ import {
 import {
     ref,
     push,
-    update
+    set
 } from "https://www.gstatic.com/firebasejs/13.0.0/firebase-database.js";
 
 import * as pdfjsLib from
@@ -39,352 +17,307 @@ import * as pdfjsLib from
 pdfjsLib.GlobalWorkerOptions.workerSrc =
     "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.worker.min.mjs";
 
-
-/* =========================================================
-   CONFIGURATION
-========================================================= */
+// ==================================================
+// CONFIGURATION
+// ==================================================
 
 const ADMIN_UID = "RtaLjBtKSUgRnWB7ag06CLRCStM2";
 
-const SUPABASE_ASSET_URL =
+const SUPABASE_FUNCTION =
     "https://iltnklpuyifvnojiqrkh.supabase.co/functions/v1/manage-question-assets";
 
-const SUPABASE_PUBLISHABLE_KEY =
+const SUPABASE_KEY =
     "sb_publishable_wMSMx1WpGWn7Tk0zBUDAhg_Jlj8RWDO";
 
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
+const RENDER_SCALE = 1.5;
 
 const elements = {
     pdfFile: document.getElementById("pdf-file"),
     answerFile: document.getElementById("answer-file"),
     subject: document.getElementById("subject"),
     yearRange: document.getElementById("year-range"),
-
     extract: document.getElementById("extract"),
     addSynthetic: document.getElementById("add-synthetic"),
-
     status: document.getElementById("status"),
-
     answerFormat: document.getElementById("answer-format"),
     matchAnswers: document.getElementById("match-answers"),
-
     rightsConfirmed: document.getElementById("rights-confirmed"),
-
     reviewList: document.getElementById("review-list"),
     submitReviewed: document.getElementById("submit-reviewed"),
-
     answerPagesContainer:
         document.getElementById("answer-pages-container"),
-
     answerPagesList:
         document.getElementById("answer-pages-list")
 };
 
-
-const requiredElements = [
-    "pdfFile",
-    "answerFile",
-    "subject",
-    "yearRange",
-    "extract",
-    "addSynthetic",
-    "status",
-    "answerFormat",
-    "matchAnswers",
-    "rightsConfirmed",
-    "reviewList",
-    "submitReviewed",
-    "answerPagesContainer",
-    "answerPagesList"
-];
-
-const missingElements = requiredElements.filter(
-    key => !elements[key]
-);
-
-if (missingElements.length) {
-    throw new Error(
-        "Past Question Importer is missing HTML elements: " +
-        missingElements.join(", ")
-    );
-}
-
-
-/* =========================================================
-   APPLICATION STATE
-========================================================= */
-
 let currentUser = null;
-
 let extractedQuestions = [];
-
 let answerKey = {};
-
 let answerPDFPages = [];
-
 let pdfDerived = false;
-
 let syntheticMode = false;
 
-let extractionWarnings = [];
+// ==================================================
+// BASIC UTILITIES
+// ==================================================
 
-let isSubmitting = false;
-
-
-/* =========================================================
-   GENERAL HELPERS
-========================================================= */
-
-function showStatus(message, error = false) {
+function showStatus(message) {
     elements.status.textContent = message;
-
-    elements.status.style.color = error
-        ? "#d9534f"
-        : "inherit";
 }
-
-
-function isAdmin() {
-    return Boolean(
-        currentUser &&
-        auth.currentUser &&
-        currentUser.uid === ADMIN_UID &&
-        auth.currentUser.uid === ADMIN_UID
-    );
-}
-
 
 function cleanText(value) {
-    return String(value ?? "")
-        .replace(/\u00a0/g, " ")
+    return String(value || "")
         .replace(/\s+/g, " ")
         .trim();
 }
 
+function getYearFallback() {
+    const value = elements.yearRange.value.trim();
 
-function validYear(value) {
-    return /^\d{4}$/.test(String(value)) &&
-        Number(value) >= 1900 &&
-        Number(value) <= 2099;
+    const match = value.match(/\b(?:19|20)\d{2}\b/);
+
+    return match ? match[0] : "";
 }
 
-
-function getSingleYearFallback() {
-    const value = cleanText(elements.yearRange.value);
-
-    if (validYear(value)) {
-        return value;
-    }
-
-    return "";
+function escapeHTML(value) {
+    return String(value || "").replace(
+        /[&<>"']/g,
+        character => ({
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#039;"
+        })[character]
+    );
 }
 
-
-function getYearRangeDescription() {
-    return cleanText(elements.yearRange.value);
+function makeFileName(number) {
+    return `question-${number}-diagram.png`;
 }
 
-
-function makeQuestionId(question) {
-    return `${question.year || "unknown"}:${question.number || "unknown"}`;
-}
-
-
-/* =========================================================
-   ADMIN AUTHENTICATION
-========================================================= */
+// ==================================================
+// ADMIN AUTHENTICATION
+// ==================================================
 
 onAuthStateChanged(auth, user => {
     currentUser = user;
 
-    if (!isAdmin()) {
-        elements.extract.disabled = true;
-        elements.addSynthetic.disabled = true;
-        elements.matchAnswers.disabled = true;
+    const allowed = user && user.uid === ADMIN_UID;
+
+    elements.extract.disabled = !allowed;
+    elements.addSynthetic.disabled = !allowed;
+    elements.matchAnswers.disabled = !allowed;
+
+    if (!allowed) {
         elements.submitReviewed.disabled = true;
-
-        showStatus(
-            "Access denied. Administrator login required.",
-            true
-        );
-
+        showStatus("Access denied. Administrator login required.");
         return;
     }
 
-    elements.extract.disabled = false;
-    elements.addSynthetic.disabled = false;
-    elements.matchAnswers.disabled = false;
-
+    showStatus("Administrator verified. Ready to import questions.");
     updateSubmitButton();
-
-    showStatus(
-        "Administrator verified. Importer is ready."
-    );
 });
 
+// ==================================================
+// PDF TEXT EXTRACTION WITH POSITIONS
+// ==================================================
 
-/* =========================================================
-   PDF EXTRACTION
-========================================================= */
-
-/*
- * Extracts text while retaining its approximate visual position.
- *
- * Items are sorted by their horizontal position within each
- * visual line. This is more reliable than relying on the
- * original PDF text-item order.
- *
- * This is text extraction, not OCR.
- * Scanned image-only PDFs need OCR before importing.
- */
-
-async function extractPDFDocument(file) {
-    if (!file) {
-        throw new Error("Select a PDF file.");
-    }
-
-    const isPDF =
-        file.type === "application/pdf" ||
-        file.name.toLowerCase().endsWith(".pdf");
-
-    if (!isPDF) {
-        throw new Error("The selected file must be a PDF.");
+async function extractPDFText(file) {
+    if (!file || file.type !== "application/pdf") {
+        throw new Error("Please select a valid PDF file.");
     }
 
     const buffer = await file.arrayBuffer();
 
-    const loadingTask = pdfjsLib.getDocument({
+    const pdf = await pdfjsLib.getDocument({
         data: new Uint8Array(buffer)
-    });
-
-    const pdf = await loadingTask.promise;
+    }).promise;
 
     const pages = [];
 
-    let pagesWithText = 0;
-
-    for (
-        let pageNumber = 1;
+    for (let pageNumber = 1;
         pageNumber <= pdf.numPages;
-        pageNumber++
-    ) {
+        pageNumber++) {
+
         const page = await pdf.getPage(pageNumber);
-
-        const viewport = page.getViewport({
-            scale: 1
-        });
-
         const content = await page.getTextContent();
 
-        const items = content.items
-            .filter(item =>
-                item &&
-                typeof item.str === "string" &&
-                item.str.trim()
-            )
-            .map(item => ({
-                text: cleanText(item.str),
-                x: Number(item.transform?.[4] || 0),
-                y: Number(item.transform?.[5] || 0)
-            }));
+        const viewport = page.getViewport({
+            scale: RENDER_SCALE
+        });
 
-        /*
-         * Group nearby text items into visual lines.
-         * A small tolerance accommodates normal PDF spacing.
-         */
+        const positionedItems = [];
 
-        const groupedLines = [];
+        for (const item of content.items) {
+            if (!item.str || !item.str.trim()) continue;
 
-        for (const item of items) {
-            let target = groupedLines.find(line =>
-                Math.abs(line.y - item.y) <= 3.5
+            const x = item.transform[4];
+            const y = item.transform[5];
+
+            const viewportPoint =
+                viewport.convertToViewportPoint(x, y);
+
+            positionedItems.push({
+                text: item.str.trim(),
+                x: viewportPoint[0],
+                y: viewportPoint[1]
+            });
+        }
+
+        const grouped = [];
+
+        positionedItems.sort((a, b) => {
+            if (Math.abs(a.y - b.y) > 4) {
+                return a.y - b.y;
+            }
+
+            return a.x - b.x;
+        });
+
+        for (const item of positionedItems) {
+            let line = grouped.find(
+                candidate =>
+                    Math.abs(candidate.y - item.y) <= 4
             );
 
-            if (!target) {
-                target = {
+            if (!line) {
+                line = {
                     y: item.y,
                     items: []
                 };
 
-                groupedLines.push(target);
+                grouped.push(line);
             }
 
-            target.items.push(item);
+            line.items.push(item);
         }
 
-        groupedLines.sort((a, b) => b.y - a.y);
+        const lines = grouped
+            .sort((a, b) => a.y - b.y)
+            .map(line => ({
+                text: line.items
+                    .sort((a, b) => a.x - b.x)
+                    .map(item => item.text)
+                    .join(" ")
+                    .trim(),
 
-        const lines = groupedLines.map(group => {
-            group.items.sort((a, b) => a.x - b.x);
+                y: line.y,
+                page: pageNumber
+            }))
+            .filter(line => line.text);
 
-            return {
-                text: cleanText(
-                    group.items.map(item => item.text).join(" ")
-                ),
-                page: pageNumber,
-                y: group.y
-            };
-        }).filter(line => line.text);
+        // Inspect PDF graphics for image and drawing operations.
+        const operatorList = await page.getOperatorList();
 
-        if (lines.length) {
-            pagesWithText++;
-        }
+        const visualOperations = new Set([
+            "paintImageXObject",
+            "paintInlineImageXObject",
+            "paintImageMaskXObject",
+            "paintJpegXObject",
+            "paintImageXObjectRepeat",
+            "paintInlineImageXObjectGroup",
+            "constructPath",
+            "shadingFill"
+        ]);
+
+        const hasVisualContent =
+            operatorList.fnArray.some(operation => {
+                const name = Object.keys(pdfjsLib.OPS)
+                    .find(key => pdfjsLib.OPS[key] === operation);
+
+                return name && visualOperations.has(name);
+            });
 
         pages.push({
             page: pageNumber,
             width: viewport.width,
             height: viewport.height,
-            lines
+            lines,
+            hasVisualContent
         });
-    }
-
-    if (!pagesWithText) {
-        throw new Error(
-            "No selectable text was found. This PDF may be scanned or image-only. OCR is required before importing it."
-        );
     }
 
     return {
         pages,
-        pageCount: pdf.numPages,
-        pagesWithText
+        pageCount: pdf.numPages
     };
 }
 
+// ==================================================
+// QUESTION-LINE DETECTION
+// ==================================================
 
-/* =========================================================
-   YEAR DETECTION
-========================================================= */
+function isAnswerKeyLine(text) {
+    const cleaned = cleanText(text);
 
-function detectYearFromLine(text) {
-    const value = String(text || "");
+    if (!cleaned) return false;
 
-    const yearMatch = value.match(
-        /\b(19|20)\d{2}\b/
-    );
+    const matches = [
+        ...cleaned.matchAll(
+            /(?:^|[\s,;])(\d{1,3})\s*[\).:\-]?\s*([A-D])(?=[\s,;]|$)/gi
+        )
+    ];
 
-    if (!yearMatch) return "";
+    // A line containing several number-letter pairs is
+    // much more likely to be an answer-key row.
+    if (matches.length >= 2) return true;
 
-    const looksLikeHeading =
-        /JAMB|UTME|WAEC|NECO|YEAR|QUESTIONS|PAPER|OBJECTIVE|EXAMINATION/i
-            .test(value);
+    if (
+        /ANSWER\s*KEY|ANSWERS\s*TO|CORRECT\s*OPTIONS/i.test(cleaned)
+    ) {
+        return true;
+    }
 
-    return looksLikeHeading
-        ? yearMatch[0]
-        : "";
+    return false;
 }
 
+function detectQuestionStart(text) {
+    const cleaned = cleanText(text);
 
-/* =========================================================
-   QUESTION PARSING
-========================================================= */
+    if (isAnswerKeyLine(cleaned)) return null;
+
+    const match = cleaned.match(
+        /^(\d{1,3})\s*[.)]\s*(.*)$/
+    );
+
+    if (!match) return null;
+
+    const number = Number(match[1]);
+
+    if (number < 1 || number > 300) return null;
+
+    return {
+        number,
+        text: match[2] || ""
+    };
+}
+
+function detectOption(text) {
+    const cleaned = cleanText(text);
+
+    const match = cleaned.match(
+        /^\(?([A-D])\)?\s*[.):]\s*(.*)$/i
+    );
+
+    if (!match) return null;
+
+    return {
+        index: match[1].toUpperCase().charCodeAt(0) - 65,
+        text: match[2] || ""
+    };
+}
+
+// ==================================================
+// QUESTION PARSING
+// ==================================================
 
 function parseQuestions(pages) {
     const questions = [];
 
     let current = null;
-
-    const fallbackYear = getSingleYearFallback();
+    let activeYear = getYearFallback();
 
     function finishCurrent() {
         if (!current) return;
@@ -393,7 +326,7 @@ function parseQuestions(pages) {
 
         current.options = current.options.map(cleanText);
 
-        if (current.question || current.options.some(Boolean)) {
+        if (current.question) {
             questions.push(current);
         }
 
@@ -406,113 +339,72 @@ function parseQuestions(pages) {
 
             if (!text) continue;
 
-            const detectedYear = detectYearFromLine(text);
+            const yearMatch = text.match(
+                /\b(19|20)\d{2}\b/
+            );
 
-            if (detectedYear) {
-                finishCurrent();
+            if (
+                yearMatch &&
+                /JAMB|UTME|WAEC|NECO|YEAR|QUESTIONS|PAPER|OBJECTIVE/i.test(text)
+            ) {
+                activeYear = yearMatch[0];
             }
 
-            /*
-             * Detect a question number.
-             *
-             * Examples:
-             * 1. Question
-             * 1) Question
-             */
+            const questionStart = detectQuestionStart(text);
 
-            const questionMatch = text.match(
-                /^(\d{1,3})\s*[.)]\s*(.*)$/
-            );
-
-            /*
-             * Detect an option.
-             *
-             * Examples:
-             * A. Option
-             * A) Option
-             * (A) Option
-             */
-
-            const optionMatch = text.match(
-                /^\(?([A-D])\)?\s*[.):]\s*(.*)$/i
-            );
-
-            if (questionMatch) {
+            if (questionStart) {
                 finishCurrent();
 
-                const year =
-                    detectedYear ||
-                    fallbackYear ||
-                    "";
-
                 current = {
-                    number: Number(questionMatch[1]),
-
-                    year,
-
-                    subject: elements.subject.value,
-
-                    question: questionMatch[2] || "",
-
+                    number: questionStart.number,
+                    year: activeYear,
+                    question: questionStart.text,
                     options: ["", "", "", ""],
-
                     answerIndex: null,
-
                     explanation: "",
-
                     topic: "",
-
                     difficulty: 3,
-
                     sourcePages: [page.page],
-
+                    sourcePositions: [{
+                        page: page.page,
+                        y: line.y
+                    }],
                     imageFile: null,
-
-                    duplicate: false,
-
-                    answerStatus: "unanswered"
+                    imagePreview: "",
+                    imageDetected: false,
+                    imageConfirmed: false,
+                    duplicate: false
                 };
 
                 continue;
             }
 
-            if (!current) {
-                continue;
-            }
+            if (!current) continue;
 
-            if (optionMatch) {
-                const optionIndex =
-                    optionMatch[1].toUpperCase().charCodeAt(0) - 65;
+            const option = detectOption(text);
 
-                const optionText = cleanText(optionMatch[2]);
-
-                if (optionIndex >= 0 && optionIndex <= 3) {
-                    current.options[optionIndex] = optionText;
-                }
-            } else if (
-                current.options.every(option => !option)
-            ) {
-                current.question += " " + text;
+            if (option) {
+                current.options[option.index] = option.text;
             } else {
-                /*
-                 * Continuation text is attached to the last
-                 * option detected.
-                 */
+                const hasOptions =
+                    current.options.some(Boolean);
 
-                let lastOptionIndex = -1;
-
-                for (let i = 3; i >= 0; i--) {
-                    if (current.options[i]) {
-                        lastOptionIndex = i;
-                        break;
-                    }
-                }
-
-                if (lastOptionIndex >= 0) {
-                    current.options[lastOptionIndex] +=
-                        " " + text;
-                } else {
+                if (!hasOptions) {
                     current.question += " " + text;
+                } else {
+                    const lastOptionIndex =
+                        current.options
+                            .map((value, index) => ({
+                                value,
+                                index
+                            }))
+                            .filter(item => item.value)
+                            .pop()?.index;
+
+                    if (lastOptionIndex !== undefined) {
+                        current.options[lastOptionIndex] +=
+                            " " + text;
+                    }
                 }
             }
 
@@ -524,206 +416,331 @@ function parseQuestions(pages) {
 
     finishCurrent();
 
-    /*
-     * Apply subject and default metadata.
-     */
+    // Stable numerical order, preserving the original number.
+    questions.sort((a, b) => {
+        const yearA = Number(a.year) || 0;
+        const yearB = Number(b.year) || 0;
 
-    for (const question of questions) {
-        question.subject = elements.subject.value;
-        question.question = cleanText(question.question);
+        if (yearA !== yearB) return yearA - yearB;
 
-        question.options = question.options.map(cleanText);
-
-        question.difficulty = 3;
-    }
+        return a.number - b.number;
+    });
 
     return questions;
 }
 
+// ==================================================
+// QUESTION DIAGRAM EXTRACTION
+// ==================================================
 
-/* =========================================================
-   DUPLICATE DETECTION
-========================================================= */
+async function createQuestionRegionImage(
+    pdf,
+    pageNumber,
+    top,
+    bottom,
+    questionNumber
+) {
+    const page = await pdf.getPage(pageNumber);
 
-function fingerprint(question) {
-    return [
-        question.question,
-        ...(question.options || [])
-    ]
-        .join(" ")
-        .toLowerCase()
-        .normalize("NFKD")
-        .replace(/[^a-z0-9]/g, "");
-}
+    const viewport = page.getViewport({
+        scale: RENDER_SCALE
+    });
 
+    const canvas = document.createElement("canvas");
+    const context = canvas.getContext("2d", {
+        alpha: false
+    });
 
-function checkDuplicates() {
-    const seen = new Set();
+    const safeTop = Math.max(0, top - 18);
 
-    let duplicates = 0;
+    const safeBottom = Math.min(
+        viewport.height,
+        bottom - 5
+    );
 
-    for (const question of extractedQuestions) {
-        const key = fingerprint(question);
+    const cropHeight = Math.max(
+        60,
+        safeBottom - safeTop
+    );
 
-        question.duplicate = Boolean(
-            key && seen.has(key)
+    canvas.width = Math.ceil(viewport.width);
+    canvas.height = Math.ceil(viewport.height);
+
+    await page.render({
+        canvasContext: context,
+        viewport
+    }).promise;
+
+    const cropCanvas = document.createElement("canvas");
+    const cropContext = cropCanvas.getContext("2d", {
+        alpha: false
+    });
+
+    cropCanvas.width = canvas.width;
+    cropCanvas.height = Math.ceil(cropHeight);
+
+    cropContext.drawImage(
+        canvas,
+        0,
+        safeTop,
+        canvas.width,
+        cropHeight,
+        0,
+        0,
+        canvas.width,
+        cropHeight
+    );
+
+    const blob = await new Promise(resolve => {
+        cropCanvas.toBlob(resolve, "image/png");
+    });
+
+    canvas.width = 0;
+    canvas.height = 0;
+
+    if (!blob) {
+        throw new Error(
+            `Could not capture diagram for question ${questionNumber}.`
         );
+    }
 
-        if (question.duplicate) {
-            duplicates++;
+    if (blob.size > MAX_IMAGE_SIZE) {
+        throw new Error(
+            `Captured image for question ${questionNumber} exceeds 5 MB.`
+        );
+    }
+
+    return new File(
+        [blob],
+        makeFileName(questionNumber),
+        { type: "image/png" }
+    );
+}
+
+async function detectAndCaptureQuestionImages(
+    file,
+    pages,
+    questions
+) {
+    const pdf = await pdfjsLib.getDocument({
+        data: new Uint8Array(await file.arrayBuffer())
+    }).promise;
+
+    const pageMap = new Map(
+        pages.map(page => [page.page, page])
+    );
+
+    let detected = 0;
+    let captured = 0;
+    let failed = 0;
+
+    for (let index = 0; index < questions.length; index++) {
+        const question = questions[index];
+
+        const position = question.sourcePositions[0];
+
+        if (!position) continue;
+
+        const pageData = pageMap.get(position.page);
+
+        if (!pageData || !pageData.hasVisualContent) {
+            continue;
         }
 
-        if (key) {
-            seen.add(key);
+        detected++;
+
+        const nextQuestion = questions
+            .slice(index + 1)
+            .find(candidate =>
+                candidate.sourcePositions.some(
+                    item => item.page === position.page
+                )
+            );
+
+        let bottom = pageData.height;
+
+        if (nextQuestion) {
+            const nextPosition =
+                nextQuestion.sourcePositions.find(
+                    item => item.page === position.page
+                );
+
+            if (nextPosition) {
+                bottom = nextPosition.y;
+            }
+        }
+
+        try {
+            const imageFile =
+                await createQuestionRegionImage(
+                    pdf,
+                    position.page,
+                    position.y,
+                    bottom,
+                    question.number
+                );
+
+            question.imageFile = imageFile;
+            question.imageDetected = true;
+            question.imagePreview =
+                URL.createObjectURL(imageFile);
+
+            // Automatically detected images require
+            // manual confirmation in the review card.
+            question.imageConfirmed = false;
+
+            captured++;
+
+        } catch (error) {
+            console.error(error);
+            failed++;
         }
     }
 
-    return duplicates;
+    return {
+        detected,
+        captured,
+        failed
+    };
 }
 
+// ==================================================
+// IMAGE PREVIEW CLEANUP
+// ==================================================
 
-/* =========================================================
-   VALIDATION
-========================================================= */
-
-function validateRecord(question) {
-    if (
-        typeof question.question !== "string" ||
-        !question.question.trim()
-    ) {
-        return "Question text is missing.";
+function clearImagePreview(question) {
+    if (question.imagePreview) {
+        URL.revokeObjectURL(question.imagePreview);
     }
 
-    if (
-        !Array.isArray(question.options) ||
-        question.options.length !== 4 ||
-        question.options.some(option =>
-            !String(option || "").trim()
-        )
-    ) {
-        return "All four options must be completed.";
-    }
-
-    if (
-        question.answerIndex !== null &&
-        question.answerIndex !== undefined &&
-        (
-            !Number.isInteger(question.answerIndex) ||
-            question.answerIndex < 0 ||
-            question.answerIndex > 3
-        )
-    ) {
-        return "The correct answer selection is invalid.";
-    }
-
-    if (
-        !Number.isInteger(question.difficulty) ||
-        question.difficulty < 1 ||
-        question.difficulty > 7
-    ) {
-        return "Difficulty must be between 1 and 7.";
-    }
-
-    if (!question.subject) {
-        return "Subject is missing.";
-    }
-
-    return null;
+    question.imagePreview = "";
+    question.imageFile = null;
+    question.imageDetected = false;
+    question.imageConfirmed = false;
 }
 
-
-/* =========================================================
-   REVIEW INTERFACE
-========================================================= */
-
-function createLabel(text) {
-    const label = document.createElement("label");
-    label.textContent = text;
-    return label;
-}
-
-
-function createInput(value, placeholder = "") {
-    const input = document.createElement("input");
-
-    input.type = "text";
-    input.value = value || "";
-    input.placeholder = placeholder;
-
-    return input;
-}
-
+// ==================================================
+// QUESTION REVIEW UI
+// ==================================================
 
 function renderQuestions() {
     elements.reviewList.innerHTML = "";
 
     if (!extractedQuestions.length) {
-        elements.reviewList.textContent =
-            "No questions found.";
-
+        elements.reviewList.textContent = "No questions found.";
         updateSubmitButton();
         return;
     }
 
     extractedQuestions.forEach((question, index) => {
-        const card = document.createElement("article");
-
+        const card = document.createElement("div");
         card.className = "question-card";
 
         const heading = document.createElement("h3");
-
         heading.textContent =
             `Question ${question.number || index + 1}`;
 
         card.appendChild(heading);
 
-        /*
-         * Duplicate warning
-         */
-
-        if (question.duplicate) {
-            const warning = document.createElement("p");
-
-            warning.textContent =
-                "Possible duplicate detected in this import. Review before submission.";
-
-            warning.style.color = "#d9534f";
-
-            card.appendChild(warning);
-        }
-
-        /*
-         * Question text
-         */
-
-        const questionLabel = createLabel("Question");
-
-        const questionInput = document.createElement("textarea");
+        const questionInput =
+            document.createElement("textarea");
 
         questionInput.value = question.question;
         questionInput.placeholder = "Question text";
-        questionInput.style.width = "100%";
-        questionInput.style.minHeight = "90px";
 
         questionInput.addEventListener("input", () => {
             question.question = questionInput.value;
             updateSubmitButton();
         });
 
-        card.append(questionLabel, questionInput);
+        card.appendChild(questionInput);
 
-        /*
-         * Optional image or diagram
-         */
+        // ------------------------------------------
+        // IMAGE REVIEW
+        // ------------------------------------------
 
-        const imageLabel = createLabel(
-            "Question image or diagram (optional)"
-        );
+        const imageSection = document.createElement("div");
+        imageSection.style.margin = "12px 0";
+
+        const imageTitle = document.createElement("strong");
+        imageTitle.textContent = "Question diagram or image";
+
+        imageSection.appendChild(imageTitle);
+
+        if (question.imagePreview) {
+            const preview = document.createElement("img");
+
+            preview.src = question.imagePreview;
+            preview.alt =
+                `Detected visual for question ${question.number}`;
+
+            preview.style.display = "block";
+            preview.style.width = "100%";
+            preview.style.maxHeight = "320px";
+            preview.style.objectFit = "contain";
+            preview.style.marginTop = "10px";
+            preview.style.border = "1px solid #88888866";
+            preview.style.borderRadius = "8px";
+
+            imageSection.appendChild(preview);
+
+            const confirmation =
+                document.createElement("label");
+
+            confirmation.style.display = "flex";
+            confirmation.style.alignItems = "center";
+            confirmation.style.gap = "8px";
+            confirmation.style.marginTop = "10px";
+
+            const checkbox = document.createElement("input");
+
+            checkbox.type = "checkbox";
+            checkbox.checked = question.imageConfirmed;
+            checkbox.style.width = "auto";
+
+            checkbox.addEventListener("change", () => {
+                question.imageConfirmed = checkbox.checked;
+                updateSubmitButton();
+            });
+
+            confirmation.append(
+                checkbox,
+                document.createTextNode(
+                    "I confirm this image belongs to this question."
+                )
+            );
+
+            imageSection.appendChild(confirmation);
+
+            const removeButton =
+                document.createElement("button");
+
+            removeButton.type = "button";
+            removeButton.className = "secondary-button";
+            removeButton.textContent = "Remove detected image";
+
+            removeButton.addEventListener("click", () => {
+                clearImagePreview(question);
+                renderQuestions();
+            });
+
+            imageSection.appendChild(removeButton);
+
+        } else {
+            const noImage = document.createElement("p");
+
+            noImage.textContent =
+                "No automatic image was attached. You can add one manually.";
+
+            imageSection.appendChild(noImage);
+        }
+
+        const manualLabel = document.createElement("label");
+        manualLabel.textContent = "Upload or replace image";
 
         const imageInput = document.createElement("input");
 
         imageInput.type = "file";
-
         imageInput.accept =
             "image/jpeg,image/png,image/webp,image/gif";
 
@@ -733,173 +750,102 @@ function renderQuestions() {
             if (!file) return;
 
             if (file.size > MAX_IMAGE_SIZE) {
-                showStatus(
-                    "Question images must not exceed 5 MB.",
-                    true
-                );
-
+                showStatus("Image must not exceed 5 MB.");
                 imageInput.value = "";
                 return;
             }
 
+            clearImagePreview(question);
+
             question.imageFile = file;
+            question.imagePreview =
+                URL.createObjectURL(file);
+
+            question.imageDetected = false;
+            question.imageConfirmed = true;
+
+            renderQuestions();
 
             showStatus(
-                `Image selected for question ${question.number}.`
+                `Manual image selected for question ${question.number}.`
             );
         });
 
-        card.append(imageLabel, imageInput);
+        imageSection.append(manualLabel, imageInput);
+        card.appendChild(imageSection);
 
-        /*
-         * Options
-         */
+        // ------------------------------------------
+        // OPTIONS
+        // ------------------------------------------
 
         question.options.forEach((option, optionIndex) => {
-            const label = createLabel(
-                `Option ${String.fromCharCode(65 + optionIndex)}`
-            );
-
-            const input = createInput(
-                option,
-                `Option ${String.fromCharCode(65 + optionIndex)}`
-            );
+            const input = document.createElement("input");
 
             input.className = "option-input";
+            input.type = "text";
+            input.value = option;
+
+            input.placeholder =
+                `Option ${String.fromCharCode(65 + optionIndex)}`;
 
             input.addEventListener("input", () => {
                 question.options[optionIndex] = input.value;
                 updateSubmitButton();
             });
 
-            card.append(label, input);
+            card.appendChild(input);
         });
 
-        /*
-         * Metadata
-         */
+        // ------------------------------------------
+        // METADATA
+        // ------------------------------------------
 
         const metadata = document.createElement("div");
-
         metadata.className = "question-meta";
 
-        const yearWrapper = document.createElement("div");
+        const fields = [
+            { label: "Year", key: "year" },
+            { label: "Topic", key: "topic" },
+            { label: "Explanation", key: "explanation" }
+        ];
 
-        const yearLabel = createLabel("Examination year");
+        fields.forEach(field => {
+            const wrapper = document.createElement("div");
 
-        const yearInput = createInput(
-            question.year,
-            "e.g. 2015"
-        );
+            const label = document.createElement("label");
+            label.textContent = field.label;
 
-        yearInput.addEventListener("input", () => {
-            question.year = yearInput.value.trim();
-            updateSubmitButton();
+            const input = document.createElement("input");
+            input.type = "text";
+            input.value = question[field.key] || "";
+
+            input.addEventListener("input", () => {
+                question[field.key] = input.value;
+                updateSubmitButton();
+            });
+
+            wrapper.append(label, input);
+            metadata.appendChild(wrapper);
         });
 
-        yearWrapper.append(yearLabel, yearInput);
+        // ------------------------------------------
+        // ANSWER
+        // ------------------------------------------
 
-        const topicWrapper = document.createElement("div");
+        const answerWrapper = document.createElement("div");
 
-        const topicLabel = createLabel("Topic");
-
-        const topicInput = createInput(
-            question.topic,
-            "Enter topic"
-        );
-
-        topicInput.addEventListener("input", () => {
-            question.topic = topicInput.value;
-        });
-
-        topicWrapper.append(topicLabel, topicInput);
-
-        const difficultyWrapper = document.createElement("div");
-
-        const difficultyLabel = createLabel("Difficulty");
-
-        const difficultySelect = document.createElement("select");
-
-        for (let level = 1; level <= 7; level++) {
-            const option = document.createElement("option");
-
-            option.value = String(level);
-
-            option.textContent = `Star ${level}`;
-
-            difficultySelect.appendChild(option);
-        }
-
-        difficultySelect.value = String(question.difficulty || 3);
-
-        difficultySelect.addEventListener("change", () => {
-            question.difficulty = Number(difficultySelect.value);
-            updateSubmitButton();
-        });
-
-        difficultyWrapper.append(
-            difficultyLabel,
-            difficultySelect
-        );
-
-        metadata.append(
-            yearWrapper,
-            topicWrapper,
-            difficultyWrapper
-        );
-
-        card.appendChild(metadata);
-
-        /*
-         * Explanation
-         */
-
-        const explanationLabel = createLabel("Explanation");
-
-        const explanationInput =
-            document.createElement("textarea");
-
-        explanationInput.value = question.explanation || "";
-
-        explanationInput.placeholder =
-            "Optional explanation";
-
-        explanationInput.style.width = "100%";
-
-        explanationInput.addEventListener("input", () => {
-            question.explanation = explanationInput.value;
-        });
-
-        card.append(
-            explanationLabel,
-            explanationInput
-        );
-
-        /*
-         * Correct answer
-         */
-
-        const answerLabel = createLabel("Correct answer");
+        const answerLabel = document.createElement("label");
+        answerLabel.textContent = "Correct answer";
 
         const answerSelect = document.createElement("select");
 
-        const unanswered = document.createElement("option");
-
-        unanswered.value = "";
-        unanswered.textContent = "Unanswered";
-
-        answerSelect.appendChild(unanswered);
-
-        for (let i = 0; i < 4; i++) {
-            const option = document.createElement("option");
-
-            option.value = String(i);
-
-            option.textContent =
-                `Option ${String.fromCharCode(65 + i)}`;
-
-            answerSelect.appendChild(option);
-        }
+        answerSelect.innerHTML = `
+            <option value="">Unanswered</option>
+            <option value="0">A</option>
+            <option value="1">B</option>
+            <option value="2">C</option>
+            <option value="3">D</option>
+        `;
 
         answerSelect.value =
             question.answerIndex == null
@@ -912,54 +858,44 @@ function renderQuestions() {
                     ? null
                     : Number(answerSelect.value);
 
-            question.answerStatus =
-                question.answerIndex == null
-                    ? "unanswered"
-                    : "provided";
-
             updateSubmitButton();
         });
 
-        card.append(answerLabel, answerSelect);
+        answerWrapper.append(answerLabel, answerSelect);
+        metadata.appendChild(answerWrapper);
 
-        /*
-         * Source page information
-         */
+        const answerStatus = document.createElement("p");
 
-        const source = document.createElement("p");
+        answerStatus.textContent =
+            question.answerIndex == null
+                ? "Answer status: Unanswered"
+                : "Answer status: Provided — verify manually.";
+
+        metadata.appendChild(answerStatus);
+
+        card.appendChild(metadata);
+
+        // ------------------------------------------
+        // SOURCE INFORMATION
+        // ------------------------------------------
+
+        const source = document.createElement("small");
 
         source.textContent =
-            `Source PDF page(s): ${
-                question.sourcePages?.join(", ") || "Not recorded"
-            }`;
+            `Original question number: ${question.number} | ` +
+            `PDF page(s): ${question.sourcePages.join(", ")}`;
 
         card.appendChild(source);
 
-        /*
-         * Remove question
-         */
+        if (question.duplicate) {
+            const warning = document.createElement("p");
 
-        const removeButton = document.createElement("button");
+            warning.textContent =
+                "Possible duplicate detected. Check this question.";
 
-        removeButton.type = "button";
-
-        removeButton.textContent = "Remove this question";
-
-        removeButton.className = "secondary-button";
-
-        removeButton.addEventListener("click", () => {
-            extractedQuestions.splice(index, 1);
-
-            checkDuplicates();
-
-            renderQuestions();
-
-            showStatus(
-                "Question removed from the current import."
-            );
-        });
-
-        card.appendChild(removeButton);
+            warning.style.color = "#d97706";
+            card.appendChild(warning);
+        }
 
         elements.reviewList.appendChild(card);
     });
@@ -967,283 +903,291 @@ function renderQuestions() {
     updateSubmitButton();
 }
 
+// ==================================================
+// VALIDATION
+// ==================================================
 
-/* =========================================================
-   EXTRACT QUESTIONS BUTTON
-========================================================= */
+function validateRecord(question) {
+    if (!cleanText(question.question)) {
+        return "Question text is missing.";
+    }
+
+    if (
+        !Array.isArray(question.options) ||
+        question.options.length !== 4 ||
+        question.options.some(option => !cleanText(option))
+    ) {
+        return "All four options must be completed.";
+    }
+
+    if (
+        question.answerIndex != null &&
+        (
+            !Number.isInteger(question.answerIndex) ||
+            question.answerIndex < 0 ||
+            question.answerIndex > 3
+        )
+    ) {
+        return "The selected answer is invalid.";
+    }
+
+    if (
+        !Number.isInteger(question.difficulty) ||
+        question.difficulty < 1 ||
+        question.difficulty > 7
+    ) {
+        return "Difficulty must be between 1 and 7.";
+    }
+
+    if (
+        question.imageDetected &&
+        question.imageFile &&
+        !question.imageConfirmed
+    ) {
+        return "Confirm or remove the automatically detected image.";
+    }
+
+    return null;
+}
+
+// ==================================================
+// DUPLICATE DETECTION
+// ==================================================
+
+function fingerprint(question) {
+    return [
+        question.question,
+        ...question.options
+    ]
+        .join(" ")
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, "");
+}
+
+function checkDuplicates() {
+    const seen = new Set();
+
+    extractedQuestions.forEach(question => {
+        const key = fingerprint(question);
+
+        question.duplicate = seen.has(key);
+
+        seen.add(key);
+    });
+}
+
+// ==================================================
+// EXTRACT QUESTION PDF
+// ==================================================
 
 elements.extract.addEventListener("click", async () => {
     try {
-        if (!isAdmin()) {
-            throw new Error("Administrator access required.");
-        }
-
-        const file = elements.pdfFile.files?.[0];
+        const file = elements.pdfFile.files[0];
 
         if (!file) {
-            throw new Error(
-                "Select a question PDF first."
-            );
+            showStatus("Select a question PDF first.");
+            return;
         }
 
         if (!elements.subject.value) {
-            throw new Error("Select a subject first.");
+            showStatus("Select a subject first.");
+            return;
         }
 
         elements.extract.disabled = true;
 
-        showStatus(
-            "Reading the question PDF. Please wait..."
-        );
+        showStatus("Reading question PDF...");
 
-        const result = await extractPDFDocument(file);
-
-        extractionWarnings = [];
-
-        if (result.pagesWithText < result.pageCount) {
-            extractionWarnings.push(
-                `${result.pageCount - result.pagesWithText} page(s) contained no selectable text.`
-            );
-        }
+        const result = await extractPDFText(file);
 
         extractedQuestions = parseQuestions(result.pages);
 
         if (!extractedQuestions.length) {
-            throw new Error(
-                "No numbered questions were detected. Check whether the PDF contains selectable text and uses a recognisable question format."
+            showStatus(
+                "No questions detected. The PDF may be scanned or image-only."
             );
+
+            return;
         }
 
-        const missingYearCount = extractedQuestions.filter(
-            question => !question.year
-        ).length;
-
-        if (missingYearCount) {
-            extractionWarnings.push(
-                `${missingYearCount} question(s) have no detected year. Fill in their years during review.`
-            );
-        }
-
-        const duplicateCount = checkDuplicates();
-
-        if (duplicateCount) {
-            extractionWarnings.push(
-                `${duplicateCount} possible duplicate(s) were detected.`
-            );
-        }
-
-        const incompleteCount = extractedQuestions.filter(
-            question => validateRecord(question)
-        ).length;
-
-        if (incompleteCount) {
-            extractionWarnings.push(
-                `${incompleteCount} question(s) need corrections before submission.`
-            );
-        }
-
-        answerKey = {};
-
-        answerPDFPages = [];
-
-        elements.answerPagesContainer.style.display = "none";
-
-        pdfDerived = true;
-
-        syntheticMode = false;
-
-        elements.rightsConfirmed.checked = false;
-
-        renderQuestions();
-
-        const warningText = extractionWarnings.length
-            ? "\n\nWarnings:\n- " + extractionWarnings.join("\n- ")
-            : "\n\nNo extraction warnings detected.";
+        extractedQuestions.forEach(question => {
+            question.subject = elements.subject.value;
+            question.difficulty = 3;
+        });
 
         showStatus(
-            `Extraction completed.\n` +
+            `Detected ${extractedQuestions.length} questions. ` +
+            "Inspecting diagrams and page graphics..."
+        );
+
+        const imageResult =
+            await detectAndCaptureQuestionImages(
+                file,
+                result.pages,
+                extractedQuestions
+            );
+
+        answerKey = {};
+        answerPDFPages = [];
+
+        if (elements.answerPagesContainer) {
+            elements.answerPagesContainer.style.display = "none";
+        }
+
+        pdfDerived = true;
+        syntheticMode = false;
+
+        checkDuplicates();
+        renderQuestions();
+
+        showStatus(
+            `Question extraction complete.\n` +
             `Pages processed: ${result.pageCount}\n` +
-            `Pages with selectable text: ${result.pagesWithText}\n` +
-            `Questions detected: ${extractedQuestions.length}` +
-            warningText +
-            "\n\nReview every question manually."
+            `Questions detected: ${extractedQuestions.length}\n` +
+            `Pages with visual content: ${
+                result.pages.filter(page => page.hasVisualContent).length
+            }\n` +
+            `Question regions captured: ${imageResult.captured}\n` +
+            `Capture failures: ${imageResult.failed}\n\n` +
+            `Review the question images and confirm each correct association.`
         );
 
     } catch (error) {
-        console.error("Question extraction failed:", error);
+        console.error(error);
 
-        showStatus(
-            "Extraction failed: " + error.message,
-            true
-        );
+        showStatus("Extraction failed: " + error.message);
 
     } finally {
-        elements.extract.disabled = !isAdmin();
-
+        elements.extract.disabled = false;
         updateSubmitButton();
     }
 });
 
-
-/* =========================================================
-   SYNTHETIC TEST QUESTIONS
-========================================================= */
+// ==================================================
+// SYNTHETIC TEST QUESTIONS
+// ==================================================
 
 elements.addSynthetic.addEventListener("click", () => {
-    if (!isAdmin()) {
-        showStatus(
-            "Administrator access required.",
-            true
-        );
-
-        return;
-    }
-
     extractedQuestions = [
         {
             number: 1,
-
             year: "TEST",
-
             subject: "Biology",
-
             question:
                 "Which organelle is primarily responsible for photosynthesis?",
-
             options: [
                 "Mitochondrion",
                 "Chloroplast",
                 "Ribosome",
                 "Nucleus"
             ],
-
             answerIndex: 1,
-
             explanation:
                 "Chloroplasts contain chlorophyll and are the main sites of photosynthesis.",
-
             topic: "Cell Biology",
-
             difficulty: 3,
-
             sourcePages: [],
-
+            sourcePositions: [],
             imageFile: null,
-
-            duplicate: false,
-
-            answerStatus: "provided"
+            imagePreview: "",
+            imageDetected: false,
+            imageConfirmed: false,
+            duplicate: false
         },
-
         {
             number: 2,
-
             year: "TEST",
-
             subject: "Biology",
-
             question:
                 "Which blood cells are primarily responsible for defending the body against infection?",
-
             options: [
                 "Red blood cells",
                 "Platelets",
                 "White blood cells",
                 "Plasma"
             ],
-
             answerIndex: 2,
-
             explanation:
                 "White blood cells are involved in the body's immune defence.",
-
             topic: "Transport System",
-
             difficulty: 3,
-
             sourcePages: [],
-
+            sourcePositions: [],
             imageFile: null,
-
-            duplicate: false,
-
-            answerStatus: "provided"
+            imagePreview: "",
+            imageDetected: false,
+            imageConfirmed: false,
+            duplicate: false
         }
     ];
 
     answerKey = {};
-
     answerPDFPages = [];
 
     pdfDerived = false;
-
     syntheticMode = true;
 
-    extractionWarnings = [];
-
-    elements.answerPagesContainer.style.display = "none";
-
-    elements.rightsConfirmed.checked = false;
+    if (elements.answerPagesContainer) {
+        elements.answerPagesContainer.style.display = "none";
+    }
 
     checkDuplicates();
-
     renderQuestions();
 
-    showStatus(
-        "Two synthetic test questions loaded. You can test the review and submission workflow without using a copyrighted question paper."
-    );
+    showStatus("Two synthetic test questions have been loaded.");
 });
 
-
-/* =========================================================
-   ANSWER PDF PAGE ASSIGNMENT
-========================================================= */
+// ==================================================
+// ANSWER PDF PAGE ASSIGNMENT
+// ==================================================
 
 function renderAnswerPages() {
-    elements.answerPagesList.innerHTML = "";
+    if (
+        !elements.answerPagesContainer ||
+        !elements.answerPagesList
+    ) {
+        showStatus(
+            "Answer-page assignment elements are missing from the HTML."
+        );
 
-    if (!answerPDFPages.length) {
-        elements.answerPagesContainer.style.display = "none";
         return;
     }
 
+    elements.answerPagesList.innerHTML = "";
+
     answerPDFPages.forEach(page => {
         const wrapper = document.createElement("div");
-
         wrapper.className = "question-card";
 
         const heading = document.createElement("h4");
+        heading.textContent = `Answer PDF — Page ${page.page}`;
 
-        heading.textContent =
-            `Answer PDF — Page ${page.page}`;
+        const label = document.createElement("label");
 
-        const label = createLabel(
-            "Examination year beginning on this page"
-        );
+        label.textContent =
+            "Examination year beginning on this page:";
 
-        const yearInput = document.createElement("input");
+        const input = document.createElement("input");
 
-        yearInput.type = "number";
+        input.type = "number";
+        input.min = "1900";
+        input.max = "2099";
+        input.placeholder = "e.g. 2023";
+        input.value = page.year || "";
 
-        yearInput.min = "1900";
+        input.addEventListener("change", () => {
+            const value = input.value.trim();
 
-        yearInput.max = "2099";
-
-        yearInput.placeholder = "e.g. 2023";
-
-        yearInput.value = page.year || "";
-
-        yearInput.addEventListener("change", () => {
-            const value = yearInput.value.trim();
-
-            if (value && !validYear(value)) {
-                showStatus(
-                    "Enter a valid four-digit year.",
-                    true
-                );
-
-                yearInput.value = page.year || "";
-
+            if (
+                value &&
+                (
+                    !/^\d{4}$/.test(value) ||
+                    Number(value) < 1900 ||
+                    Number(value) > 2099
+                )
+            ) {
+                showStatus("Enter a valid four-digit examination year.");
+                input.value = page.year || "";
                 return;
             }
 
@@ -1255,14 +1199,9 @@ function renderAnswerPages() {
         preview.textContent = page.lines
             .map(line => line.text)
             .join(" ")
-            .slice(0, 450);
+            .slice(0, 350);
 
-        wrapper.append(
-            heading,
-            label,
-            yearInput,
-            preview
-        );
+        wrapper.append(heading, label, input, preview);
 
         elements.answerPagesList.appendChild(wrapper);
     });
@@ -1270,10 +1209,7 @@ function renderAnswerPages() {
     const applyButton = document.createElement("button");
 
     applyButton.type = "button";
-
     applyButton.textContent = "Apply Answer Matches";
-
-    applyButton.className = "primary-button";
 
     applyButton.addEventListener("click", applyAnswerMatches);
 
@@ -1282,15 +1218,13 @@ function renderAnswerPages() {
     elements.answerPagesContainer.style.display = "block";
 }
 
-
-/* =========================================================
-   ANSWER KEY PARSING
-========================================================= */
+// ==================================================
+// ANSWER KEY PARSING
+// ==================================================
 
 function parseAnswerKeyPages(pages) {
     const result = {};
-
-    const format = elements.answerFormat.value || "auto";
+    const duplicates = [];
 
     let activeYear = "";
 
@@ -1299,111 +1233,58 @@ function parseAnswerKeyPages(pages) {
             activeYear = page.year;
         }
 
+        if (!activeYear) continue;
+
         for (const line of page.lines) {
             const text = cleanText(line.text);
 
-            /*
-             * Support explicit year-number-answer format:
-             *
-             * 2015 1 A
-             * 2015-1-B
-             * 2015:1:C
-             */
+            const pattern =
+                /(?:^|[\s,;])(\d{1,3})\s*[-.):]?\s*([A-D])(?=[\s,;]|$)/gi;
 
-            if (
-                format === "auto" ||
-                format === "year-number-letter"
-            ) {
-                const explicitPattern =
-                    /\b((?:19|20)\d{2})\s*[-:/ ]\s*(\d{1,3})\s*[-.): ]\s*([A-D])\b/gi;
+            let match;
 
-                let explicitMatch;
+            while ((match = pattern.exec(text)) !== null) {
+                const number = Number(match[1]);
 
-                while (
-                    (explicitMatch =
-                        explicitPattern.exec(text)) !== null
-                ) {
-                    const year = explicitMatch[1];
+                if (number < 1 || number > 300) continue;
 
-                    const number = Number(explicitMatch[2]);
+                const answer =
+                    match[2].toUpperCase().charCodeAt(0) - 65;
 
-                    const answer =
-                        explicitMatch[3].toUpperCase().charCodeAt(0) - 65;
+                const key = `${activeYear}:${number}`;
 
-                    result[`${year}:${number}`] = answer;
+                if (result[key] !== undefined) {
+                    duplicates.push(key);
+                    continue;
                 }
-            }
 
-            /*
-             * Support:
-             *
-             * 1 A
-             * 1-A
-             * 1. A
-             * 1) B
-             * 1:B
-             */
-
-            if (
-                format === "auto" ||
-                format === "number-letter"
-            ) {
-                const pairPattern =
-                    /(?:^|[\s,;|])(\d{1,3})\s*[-.):]?\s*([A-D])(?=$|[\s,;|])/gi;
-
-                let pairMatch;
-
-                while (
-                    (pairMatch = pairPattern.exec(text)) !== null
-                ) {
-                    if (!activeYear) continue;
-
-                    const number = Number(pairMatch[1]);
-
-                    const answer =
-                        pairMatch[2].toUpperCase().charCodeAt(0) - 65;
-
-                    result[`${activeYear}:${number}`] = answer;
-                }
+                result[key] = answer;
             }
         }
     }
 
-    return result;
+    return {
+        answers: result,
+        duplicates
+    };
 }
 
-
-/* =========================================================
-   MATCH ANSWER PDF
-========================================================= */
+// ==================================================
+// ANSWER PDF MATCHING
+// ==================================================
 
 elements.matchAnswers.addEventListener("click", async () => {
     try {
-        if (!isAdmin()) {
-            throw new Error("Administrator access required.");
-        }
-
-        if (!extractedQuestions.length) {
-            throw new Error(
-                "Extract the question PDF before matching answers."
-            );
-        }
-
-        const file = elements.answerFile.files?.[0];
+        const file = elements.answerFile.files[0];
 
         if (!file) {
-            throw new Error(
-                "Select an answer-key PDF first."
-            );
+            showStatus("Select an answer-key PDF first.");
+            return;
         }
 
-        elements.matchAnswers.disabled = true;
+        showStatus("Reading answer PDF...");
 
-        showStatus(
-            "Reading the answer-key PDF..."
-        );
-
-        const result = await extractPDFDocument(file);
+        const result = await extractPDFText(file);
 
         answerPDFPages = result.pages.map(page => ({
             page: page.page,
@@ -1416,82 +1297,64 @@ elements.matchAnswers.addEventListener("click", async () => {
         answerKey = {};
 
         showStatus(
-            `Answer PDF processed.\n` +
-            `Pages: ${result.pageCount}\n\n` +
-            `Assign the correct examination year to the page where each year's answers begin. The year carries forward to following pages.`
+            `Answer PDF processed: ${result.pageCount} pages.\n` +
+            "Assign the examination year where each new answer section begins."
         );
 
     } catch (error) {
-        console.error("Answer PDF extraction failed:", error);
+        console.error(error);
 
         showStatus(
-            "Answer PDF processing failed: " + error.message,
-            true
+            "Answer PDF processing failed: " + error.message
         );
-
-    } finally {
-        elements.matchAnswers.disabled = !isAdmin();
     }
 });
 
-
-/* =========================================================
-   APPLY ANSWER MATCHES
-========================================================= */
+// ==================================================
+// APPLY ANSWERS BY YEAR + QUESTION NUMBER
+// ==================================================
 
 function applyAnswerMatches() {
-    if (!extractedQuestions.length) {
-        showStatus(
-            "There are no extracted questions to match.",
-            true
-        );
+    const parsed = parseAnswerKeyPages(answerPDFPages);
 
-        return;
-    }
-
-    answerKey = parseAnswerKeyPages(answerPDFPages);
+    answerKey = parsed.answers;
 
     let matched = 0;
-
     let unmatched = 0;
 
-    for (const question of extractedQuestions) {
+    extractedQuestions.forEach(question => {
         const year = String(question.year || "").trim();
 
         if (!year || !question.number) {
             unmatched++;
-            continue;
+            return;
         }
 
         const key = `${year}:${question.number}`;
-
         const answer = answerKey[key];
 
         if (answer !== undefined) {
             question.answerIndex = answer;
-
-            question.answerStatus = "provided";
-
             matched++;
         } else {
             unmatched++;
         }
-    }
+    });
 
     renderQuestions();
 
     showStatus(
-        `Answer matching completed.\n` +
+        `Answer matching complete.\n` +
         `Matched: ${matched}\n` +
-        `Unmatched: ${unmatched}\n\n` +
-        `All matched answers must still be verified manually.`
+        `Unmatched: ${unmatched}\n` +
+        `Duplicate answer entries ignored: ${parsed.duplicates.length}\n\n` +
+        "Verify all matched answers manually."
     );
 }
 
-
-/* =========================================================
-   SUBMISSION BUTTON STATE
-========================================================= */
+// ==================================================
+// SUBMISSION BUTTON STATE
+// ==================================================
 
 function updateSubmitButton() {
     const allValid =
@@ -1500,102 +1363,51 @@ function updateSubmitButton() {
             question => validateRecord(question) === null
         );
 
-    const rightsAllowed =
-        !pdfDerived ||
-        elements.rightsConfirmed.checked;
-
     elements.submitReviewed.disabled =
-        !isAdmin() ||
+        !currentUser ||
+        currentUser.uid !== ADMIN_UID ||
         !allValid ||
-        !rightsAllowed ||
-        isSubmitting;
+        (
+            pdfDerived &&
+            !elements.rightsConfirmed.checked
+        );
 }
-
 
 elements.rightsConfirmed.addEventListener(
     "change",
     updateSubmitButton
 );
 
-
-/* =========================================================
-   SUPABASE QUESTION IMAGE UPLOAD
-========================================================= */
+// ==================================================
+// SUPABASE QUESTION IMAGE UPLOAD
+// ==================================================
 
 async function uploadQuestionImage(file, questionNumber) {
     if (!file) return null;
-
-    if (file.size > MAX_IMAGE_SIZE) {
-        throw new Error(
-            `Image for question ${questionNumber} exceeds 5 MB.`
-        );
-    }
-
-    const allowedTypes = [
-        "image/jpeg",
-        "image/png",
-        "image/webp",
-        "image/gif"
-    ];
-
-    if (!allowedTypes.includes(file.type)) {
-        throw new Error(
-            `Unsupported image format for question ${questionNumber}.`
-        );
-    }
-
-    if (!isAdmin()) {
-        throw new Error(
-            "Administrator authentication expired."
-        );
-    }
 
     const token = await currentUser.getIdToken();
 
     const formData = new FormData();
 
     formData.append("file", file);
+    formData.append("questionNumber", String(questionNumber));
 
-    formData.append(
-        "questionNumber",
-        String(questionNumber)
-    );
+    const response = await fetch(SUPABASE_FUNCTION, {
+        method: "POST",
 
-    const response = await fetch(
-        SUPABASE_ASSET_URL,
-        {
-            method: "POST",
+        headers: {
+            Authorization: `Bearer ${token}`,
+            apikey: SUPABASE_KEY
+        },
 
-            headers: {
-                Authorization: `Bearer ${token}`,
+        body: formData
+    });
 
-                apikey: SUPABASE_PUBLISHABLE_KEY
-            },
-
-            body: formData
-        }
-    );
-
-    let result;
-
-    try {
-        result = await response.json();
-    } catch {
-        throw new Error(
-            "The image service returned an unreadable response."
-        );
-    }
+    const result = await response.json();
 
     if (!response.ok || !result.success) {
         throw new Error(
-            result.error ||
-            `Image upload failed for question ${questionNumber}.`
-        );
-    }
-
-    if (!result.bucket || !result.path) {
-        throw new Error(
-            "Image upload succeeded but the storage location was not returned."
+            result.error || "Question image upload failed."
         );
     }
 
@@ -1605,94 +1417,14 @@ async function uploadQuestionImage(file, questionNumber) {
     };
 }
 
-
-/* =========================================================
-   BUILD PENDING QUESTION RECORD
-========================================================= */
-
-function buildPendingRecord(question, image) {
-    const hasAnswer =
-        question.answerIndex !== null &&
-        question.answerIndex !== undefined;
-
-    const explanation = cleanText(question.explanation);
-
-    const now = Date.now();
-
-    return {
-        subject: cleanText(question.subject),
-
-        topic: cleanText(question.topic),
-
-        question: cleanText(question.question),
-
-        options: question.options.map(cleanText),
-
-        image: image || null,
-
-        answerIndex: hasAnswer
-            ? question.answerIndex
-            : null,
-
-        answerStatus: hasAnswer
-            ? "provided"
-            : "unanswered",
-
-        difficulty: question.difficulty || 3,
-
-        explanation,
-
-        explanationStatus: explanation
-            ? "provided"
-            : "missing",
-
-        year: cleanText(question.year),
-
-        sourceQuestionNumber: question.number || null,
-
-        sourcePages: Array.isArray(question.sourcePages)
-            ? question.sourcePages
-            : [],
-
-        sourceType: syntheticMode
-            ? "synthetic_test"
-            : "pdf_import",
-
-        sourceDetails: syntheticMode
-            ? "Synthetic importer workflow test"
-            : `PDF import; year/range: ${getYearRangeDescription() || "Not specified"}`,
-
-        verified: false,
-
-        reviewStatus: "pending_review",
-
-        importedAt: now,
-
-        importedBy: currentUser.uid,
-
-        submittedAt: now,
-
-        createdAt: now,
-
-        duplicateWarning: question.duplicate === true
-    };
-}
-
-
-/* =========================================================
-   SUBMIT TO PENDING REVIEW
-========================================================= */
+// ==================================================
+// SUBMIT TO PENDING REVIEW
+// ==================================================
 
 elements.submitReviewed.addEventListener("click", async () => {
     try {
-        if (!isAdmin()) {
-            throw new Error(
-                "Administrator access required."
-            );
-        }
-
-        if (isSubmitting) {
-            return;
+        if (!currentUser || currentUser.uid !== ADMIN_UID) {
+            throw new Error("Administrator access required.");
         }
 
         if (
@@ -1700,183 +1432,152 @@ elements.submitReviewed.addEventListener("click", async () => {
             !elements.rightsConfirmed.checked
         ) {
             throw new Error(
-                "Confirm that you have the necessary rights to submit these PDF-derived questions."
+                "Confirm that you have permission to submit these questions."
             );
         }
 
         if (!extractedQuestions.length) {
-            throw new Error(
-                "There are no questions to submit."
-            );
+            throw new Error("There are no questions to submit.");
         }
 
-        /*
-         * Validate the entire batch before uploading
-         * images or writing to Firebase.
-         */
-
-        for (
-            let index = 0;
+        for (let index = 0;
             index < extractedQuestions.length;
-            index++
-        ) {
-            const question = extractedQuestions[index];
+            index++) {
 
-            const error = validateRecord(question);
+            const error =
+                validateRecord(extractedQuestions[index]);
 
             if (error) {
                 throw new Error(
                     `Question ${index + 1}: ${error}`
                 );
             }
+
+            if (extractedQuestions[index].duplicate) {
+                throw new Error(
+                    `Question ${index + 1} is marked as a possible duplicate. Review it first.`
+                );
+            }
         }
 
-        /*
-         * Stop duplicate records in the same batch.
-         * The user can remove duplicates from the review cards.
-         */
+        elements.submitReviewed.disabled = true;
 
-        const duplicates = extractedQuestions.filter(
-            question => question.duplicate
-        );
+        showStatus("Submitting questions to the review queue...");
 
-        if (duplicates.length) {
-            throw new Error(
-                `${duplicates.length} possible duplicate question(s) remain. Remove or correct them before submission.`
-            );
-        }
+        const queueRef = ref(database, "pendingQuestions");
 
-        isSubmitting = true;
+        const submitted = [];
 
-        updateSubmitButton();
+        for (const question of extractedQuestions) {
+            const newQuestionRef = push(queueRef);
 
-        showStatus(
-            "Preparing questions for the pending review queue..."
-        );
+            const explanation =
+                cleanText(question.explanation);
 
-        /*
-         * Upload optional images first.
-         *
-         * Firebase records are written only after all image
-         * uploads have succeeded.
-         */
+            const hasAnswer =
+                question.answerIndex !== null &&
+                question.answerIndex !== undefined;
 
-        const preparedRecords = [];
+            let image = null;
 
-        for (
-            let index = 0;
-            index < extractedQuestions.length;
-            index++
-        ) {
-            const question = extractedQuestions[index];
+            if (question.imageFile) {
+                showStatus(
+                    `Uploading image for question ${question.number}...`
+                );
 
-            showStatus(
-                `Preparing question ${index + 1} of ${extractedQuestions.length}...`
-            );
-
-            const image = question.imageFile
-                ? await uploadQuestionImage(
+                image = await uploadQuestionImage(
                     question.imageFile,
                     question.number
-                )
-                : null;
+                );
+            }
 
-            preparedRecords.push(
-                buildPendingRecord(question, image)
-            );
+            const record = {
+                subject:
+                    question.subject ||
+                    elements.subject.value ||
+                    "Biology",
+
+                topic: question.topic || "",
+
+                question: cleanText(question.question),
+
+                options: question.options.map(cleanText),
+
+                image,
+
+                answerIndex: hasAnswer
+                    ? question.answerIndex
+                    : null,
+
+                answerStatus: hasAnswer
+                    ? "provided"
+                    : "unanswered",
+
+                difficulty: question.difficulty || 3,
+
+                explanation,
+
+                explanationStatus: explanation
+                    ? "provided"
+                    : "missing",
+
+                year: question.year || "",
+
+                sourcePages: question.sourcePages || [],
+
+                sourceQuestionNumber: question.number || null,
+
+                verified: false,
+
+                reviewStatus: "pending_review",
+
+                importedAt: Date.now(),
+
+                importedBy: currentUser.uid,
+
+                sourceType: syntheticMode
+                    ? "synthetic_test"
+                    : "pdf_import"
+            };
+
+            await set(newQuestionRef, record);
+
+            submitted.push(newQuestionRef.key);
         }
-
-        if (!isAdmin()) {
-            throw new Error(
-                "Administrator authentication expired before submission."
-            );
-        }
-
-        /*
-         * Generate unique queue IDs.
-         */
-
-        const updates = {};
-
-        const submittedIds = [];
-
-        for (const record of preparedRecords) {
-            const newRef = push(
-                ref(database, "pendingQuestions")
-            );
-
-            updates[`pendingQuestions/${newRef.key}`] = record;
-
-            submittedIds.push(newRef.key);
-        }
-
-        /*
-         * One multi-location update prevents partial
-         * question batches caused by individual set() calls.
-         */
 
         showStatus(
-            `Saving ${preparedRecords.length} question(s) to pending review...`
+            `Successfully submitted ${submitted.length} questions to pending review.`
         );
 
-        await update(ref(database), updates);
-
-        showStatus(
-            `Successfully submitted ${submittedIds.length} question(s) to pending review.\n\n` +
-            `They have not been published to the live question bank.`
-        );
+        extractedQuestions.forEach(clearImagePreview);
 
         extractedQuestions = [];
-
         answerKey = {};
-
         answerPDFPages = [];
-
-        extractionWarnings = [];
-
-        pdfDerived = false;
-
-        syntheticMode = false;
-
-        elements.rightsConfirmed.checked = false;
 
         elements.reviewList.innerHTML = "";
 
-        elements.answerPagesContainer.style.display = "none";
+        if (elements.answerPagesContainer) {
+            elements.answerPagesContainer.style.display = "none";
+        }
 
-        elements.pdfFile.value = "";
+        elements.rightsConfirmed.checked = false;
 
-        elements.answerFile.value = "";
+        pdfDerived = false;
+        syntheticMode = false;
 
     } catch (error) {
-        console.error(
-            "Past question submission failed:",
-            error
-        );
+        console.error(error);
 
-        showStatus(
-            "Submission failed: " + error.message,
-            true
-        );
+        showStatus("Submission failed: " + error.message);
 
     } finally {
-        isSubmitting = false;
-
         updateSubmitButton();
     }
 });
 
-
-/* =========================================================
-   INITIALIZATION
-========================================================= */
-
-elements.submitReviewed.disabled = true;
-
-elements.matchAnswers.disabled = true;
-
-elements.extract.disabled = true;
-
-elements.addSynthetic.disabled = true;
+// ==================================================
+// FINAL INITIALIZATION
+// ==================================================
 
 updateSubmitButton();
