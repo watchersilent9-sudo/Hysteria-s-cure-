@@ -1,0 +1,406 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Reward Requests | Hysteria's Cure</title>
+
+  <style>
+    :root {
+      --bg: #080b13;
+      --panel: #111725;
+      --panel2: #182235;
+      --text: #edf2ff;
+      --muted: #8995aa;
+      --accent: #8b7cff;
+      --border: #263249;
+      --green: #42d69b;
+      --yellow: #ffc766;
+      --red: #ff6b7b;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 22px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Arial, sans-serif;
+    }
+
+    .container {
+      width: min(1100px, 100%);
+      margin: auto;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 15px;
+      flex-wrap: wrap;
+      margin-bottom: 25px;
+    }
+
+    h1 { margin: 0 0 7px; font-size: 25px; }
+    p { color: var(--muted); }
+
+    button, select, input {
+      font: inherit;
+      border-radius: 9px;
+      padding: 11px 14px;
+    }
+
+    button {
+      cursor: pointer;
+      border: 0;
+      background: var(--accent);
+      color: white;
+      font-weight: bold;
+    }
+
+    button.secondary {
+      background: var(--panel2);
+      border: 1px solid var(--border);
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .stat, .panel, .request {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+    }
+
+    .stat { padding: 17px; }
+    .stat small { color: var(--muted); }
+    .stat strong {
+      display: block;
+      font-size: 25px;
+      margin-top: 9px;
+    }
+
+    .panel { padding: 16px; margin-bottom: 18px; }
+
+    .filters {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    input, select {
+      background: var(--panel2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      flex: 1;
+      min-width: 160px;
+    }
+
+    .request {
+      padding: 17px;
+      margin-bottom: 12px;
+    }
+
+    .request-top {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .request h3 { margin: 0 0 8px; }
+    .meta { color: var(--muted); font-size: 13px; }
+    .details { margin-top: 14px; line-height: 1.8; }
+
+    .status {
+      display: inline-block;
+      padding: 6px 10px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: bold;
+      background: var(--panel2);
+    }
+
+    .pending { color: var(--yellow); }
+    .approved, .fulfilled { color: var(--green); }
+    .rejected, .cancelled { color: var(--red); }
+
+    .empty, .message {
+      text-align: center;
+      padding: 30px 12px;
+      color: var(--muted);
+    }
+
+    .error { color: var(--red); }
+    .success { color: var(--green); }
+
+    .request-id {
+      font-size: 11px;
+      color: var(--muted);
+      overflow-wrap: anywhere;
+      margin-top: 12px;
+    }
+
+    @media (max-width: 650px) {
+      body { padding: 14px; }
+      .stats { grid-template-columns: repeat(2, 1fr); }
+      h1 { font-size: 21px; }
+    }
+  </style>
+</head>
+
+<body>
+  <main class="container">
+    <header>
+      <div>
+        <h1>Reward Request Management</h1>
+        <p>Review and monitor student reward redemption requests.</p>
+      </div>
+      <button class="secondary" id="refreshBtn">Refresh requests</button>
+    </header>
+
+    <div id="message" class="message">Checking administrator access...</div>
+
+    <section id="dashboard" hidden>
+      <div class="stats">
+        <div class="stat">
+          <small>Total requests</small>
+          <strong id="totalCount">0</strong>
+        </div>
+        <div class="stat">
+          <small>Pending</small>
+          <strong id="pendingCount">0</strong>
+        </div>
+        <div class="stat">
+          <small>Approved</small>
+          <strong id="approvedCount">0</strong>
+        </div>
+        <div class="stat">
+          <small>Fulfilled</small>
+          <strong id="fulfilledCount">0</strong>
+        </div>
+      </div>
+
+      <section class="panel">
+        <div class="filters">
+          <input id="searchInput" placeholder="Search reward, student UID or request ID">
+          <select id="statusFilter">
+            <option value="all">All statuses</option>
+            <option value="pending">Pending</option>
+            <option value="approved">Approved</option>
+            <option value="rejected">Rejected</option>
+            <option value="fulfilled">Fulfilled</option>
+            <option value="cancelled">Cancelled</option>
+          </select>
+          <select id="sortFilter">
+            <option value="newest">Newest first</option>
+            <option value="oldest">Oldest first</option>
+          </select>
+        </div>
+      </section>
+
+      <div id="requestList"></div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { auth, database } from "./firebase-client.js";
+    import {
+      ref,
+      get
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+    const ADMIN_UID = "RtaLjBtKSUgRnWB7ag06CLRCStM2";
+
+    const message = document.getElementById("message");
+    const dashboard = document.getElementById("dashboard");
+    const requestList = document.getElementById("requestList");
+
+    let requests = [];
+
+    function showMessage(text, type = "") {
+      message.textContent = text;
+      message.className = "message " + type;
+    }
+
+    function safe(value) {
+      return String(value ?? "").replace(/[&<>"']/g, char => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#039;"
+      })[char]);
+    }
+
+    function formatDate(timestamp) {
+      if (!timestamp) return "Date unavailable";
+
+      const date = new Date(Number(timestamp));
+      if (Number.isNaN(date.getTime())) return "Date unavailable";
+
+      return date.toLocaleString();
+    }
+
+    function normaliseStatus(status) {
+      return String(status || "pending").toLowerCase();
+    }
+
+    function updateStatistics() {
+      const count = status =>
+        requests.filter(item => item.status === status).length;
+
+      document.getElementById("totalCount").textContent = requests.length;
+      document.getElementById("pendingCount").textContent = count("pending");
+      document.getElementById("approvedCount").textContent = count("approved");
+      document.getElementById("fulfilledCount").textContent = count("fulfilled");
+    }
+
+    async function loadRequests() {
+      requestList.innerHTML = '<div class="empty">Loading requests...</div>';
+
+      try {
+        const snapshot = await get(ref(database, "rewardRequests"));
+
+        requests = [];
+
+        if (snapshot.exists()) {
+          const allUsers = snapshot.val();
+
+          Object.entries(allUsers || {}).forEach(([uid, userRequests]) => {
+            if (!userRequests || typeof userRequests !== "object") return;
+
+            Object.entries(userRequests).forEach(([requestId, data]) => {
+              if (!data || typeof data !== "object") return;
+
+              requests.push({
+                ...data,
+                uid: data.uid || uid,
+                requestId: data.requestId || requestId,
+                status: normaliseStatus(data.status)
+              });
+            });
+          });
+        }
+
+        updateStatistics();
+        renderRequests();
+
+      } catch (error) {
+        console.error("Reward request loading error:", error);
+        requestList.innerHTML =
+          '<div class="empty error">Unable to load reward requests. Check your Firebase permissions and connection.</div>';
+      }
+    }
+
+    function renderRequests() {
+      const search = document.getElementById("searchInput")
+        .value.trim().toLowerCase();
+
+      const status = document.getElementById("statusFilter").value;
+      const sort = document.getElementById("sortFilter").value;
+
+      let filtered = requests.filter(item => {
+        const matchesStatus =
+          status === "all" || item.status === status;
+
+        const searchable = [
+          item.rewardName,
+          item.rewardType,
+          item.variantName,
+          item.uid,
+          item.requestId
+        ].join(" ").toLowerCase();
+
+        return matchesStatus && searchable.includes(search);
+      });
+
+      filtered.sort((a, b) => {
+        const aTime = Number(a.createdAt) || 0;
+        const bTime = Number(b.createdAt) || 0;
+
+        return sort === "newest" ? bTime - aTime : aTime - bTime;
+      });
+
+      if (!filtered.length) {
+        requestList.innerHTML =
+          '<div class="empty">No matching reward requests found.</div>';
+        return;
+      }
+
+      requestList.innerHTML = filtered.map(item => {
+        const statusClass = safe(item.status);
+
+        return `
+          <article class="request">
+            <div class="request-top">
+              <div>
+                <h3>${safe(item.rewardName || "Unnamed reward")}</h3>
+                <div class="meta">
+                  ${safe(item.rewardType || "Reward")} ·
+                  ${safe(item.variantName || "Standard package")}
+                </div>
+              </div>
+
+              <span class="status ${statusClass}">
+                ${safe(item.status.toUpperCase())}
+              </span>
+            </div>
+
+            <div class="details">
+              <div><strong>Student UID:</strong> ${safe(item.uid)}</div>
+              <div><strong>Points requested:</strong>
+                ${safe(item.pointsCost ?? "Not specified")}
+              </div>
+              <div><strong>Submitted:</strong>
+                ${safe(formatDate(item.createdAt))}
+              </div>
+            </div>
+
+            <div class="request-id">
+              Request ID: ${safe(item.requestId)}
+            </div>
+          </article>
+        `;
+      }).join("");
+    }
+
+    document.getElementById("refreshBtn")
+      .addEventListener("click", loadRequests);
+
+    document.getElementById("searchInput")
+      .addEventListener("input", renderRequests);
+
+    document.getElementById("statusFilter")
+      .addEventListener("change", renderRequests);
+
+    document.getElementById("sortFilter")
+      .addEventListener("change", renderRequests);
+
+    auth.onAuthStateChanged(user => {
+      if (!user) {
+        dashboard.hidden = true;
+        showMessage("Please sign in with the administrator account.", "error");
+        return;
+      }
+
+      if (user.uid !== ADMIN_UID) {
+        dashboard.hidden = true;
+        showMessage("Access denied. This page is restricted to administrators.", "error");
+        return;
+      }
+
+      dashboard.hidden = false;
+      showMessage("Administrator access verified.", "success");
+      loadRequests();
+    });
+  </script>
+</body>
+</html>
