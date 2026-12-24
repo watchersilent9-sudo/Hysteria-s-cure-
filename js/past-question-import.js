@@ -1,3 +1,4 @@
+
 /*
  * Hysteria's Cure — Past Question PDF Importer
  * Full replacement
@@ -83,6 +84,7 @@ let answerPDFPages = [];
 
 let pdfDerived = false;
 let syntheticMode = false;
+let isSubmitting = false;
 
 let questionPDF = null;
 let questionPDFPages = [];
@@ -144,21 +146,38 @@ function getAnswerIndex(letter) {
     return index >= 0 && index <= 3 ? index : null;
 }
 
+
+// ==================================================
+// SUBMISSION BUTTON STATE
+// ==================================================
+
 function updateSubmitButton() {
+    if (!elements.submitReviewed) return;
+
+    const authorised =
+        Boolean(currentUser && currentUser.uid === ADMIN_UID);
+
     const allValid =
         extractedQuestions.length > 0 &&
         extractedQuestions.every(
             question => validateRecord(question) === null
         );
 
+    const rightsAccepted =
+        !pdfDerived ||
+        Boolean(elements.rightsConfirmed?.checked);
+
     elements.submitReviewed.disabled =
-        !currentUser ||
-        currentUser.uid !== ADMIN_UID ||
+        !authorised ||
         !allValid ||
-        (
-            pdfDerived &&
-            !elements.rightsConfirmed?.checked
-        );
+        !rightsAccepted ||
+        isSubmitting;
+
+    // Keep a visible indication of the button's state.
+    elements.submitReviewed.setAttribute(
+        "aria-disabled",
+        String(elements.submitReviewed.disabled)
+    );
 }
 
 
@@ -175,7 +194,10 @@ onAuthStateChanged(auth, user => {
     elements.extract.disabled = !authorised;
     elements.addSynthetic.disabled = !authorised;
     elements.matchAnswers.disabled = !authorised;
-    elements.submitReviewed.disabled = !authorised;
+
+    // Recalculate instead of permanently enabling/disabling
+    // the submit button based on authentication alone.
+    updateSubmitButton();
 
     if (!authorised) {
         showStatus(
@@ -188,8 +210,6 @@ onAuthStateChanged(auth, user => {
     showStatus(
         "Administrator verified. Ready to import questions."
     );
-
-    updateSubmitButton();
 });
 
 
@@ -297,7 +317,6 @@ function getPageImageBounds(operatorList, viewport) {
 
         const area = width * height;
 
-        // Reject tiny decorative marks and very large page backgrounds.
         if (
             width < 30 ||
             height < 25 ||
@@ -491,7 +510,6 @@ function parseQuestions(lines) {
         if (qMatch) {
             const number = Number(qMatch[1]);
 
-            // Reject likely answer-key rows containing several pairs.
             const remaining = qMatch[2];
 
             if (
@@ -542,8 +560,7 @@ function parseQuestions(lines) {
 
         if (!current) continue;
 
-        // Keep track of continuation pages.
-        if (!current.sourcePositions.some(
+        if (!current.sourcePositions?.some(
             position => position.page === line.page
         )) {
             current.sourcePositions.push({
@@ -740,8 +757,6 @@ async function detectAndCaptureQuestionImages(pdf, pages) {
                 pageData.imageBounds.filter(image => {
                     const centreY = image.centerY;
 
-                    // PDF text y coordinates are bottom-up.
-                    // Image bounds are viewport top-down.
                     const approximateTextY =
                         pageData.height - centreY;
 
@@ -1101,6 +1116,7 @@ function renderQuestionImage(question, card) {
 
         checkbox.addEventListener("change", () => {
             question.imageConfirmed = checkbox.checked;
+            updateSubmitButton();
         });
 
         confirmation.append(
@@ -1207,26 +1223,20 @@ function renderQuestions() {
 
         card.appendChild(heading);
 
-        // QUESTION TEXT
-
         const questionInput =
             document.createElement("textarea");
 
         questionInput.value = question.question;
         questionInput.placeholder = "Question text";
 
-        questionInput.addEventListener("change", () => {
+        questionInput.addEventListener("input", () => {
             question.question = questionInput.value;
             updateSubmitButton();
         });
 
         card.appendChild(questionInput);
 
-        // QUESTION IMAGE
-
         renderQuestionImage(question, card);
-
-        // OPTIONS
 
         question.options.forEach((option, optionIndex) => {
             const wrapper = document.createElement("div");
@@ -1265,7 +1275,7 @@ function renderQuestions() {
 
             input.placeholder = `Option ${letter}`;
 
-            input.addEventListener("change", () => {
+            input.addEventListener("input", () => {
                 question.options[optionIndex] =
                     input.value;
 
@@ -1276,8 +1286,6 @@ function renderQuestions() {
 
             card.appendChild(wrapper);
         });
-
-        // METADATA
 
         const metadata = document.createElement("div");
 
@@ -1310,9 +1318,8 @@ function renderQuestions() {
             input.type = "text";
             input.value = question[field.key] || "";
 
-            input.addEventListener("change", () => {
+            input.addEventListener("input", () => {
                 question[field.key] = input.value;
-
                 updateSubmitButton();
             });
 
@@ -1320,8 +1327,6 @@ function renderQuestions() {
 
             metadata.appendChild(wrapper);
         });
-
-        // ANSWER SELECTOR
 
         const answerWrapper = document.createElement("div");
 
@@ -1367,8 +1372,6 @@ function renderQuestions() {
 
         metadata.appendChild(answerWrapper);
 
-        // ANSWER STATUS
-
         const answerStatus = document.createElement("p");
 
         if (
@@ -1412,8 +1415,6 @@ function renderQuestions() {
 
         metadata.appendChild(answerStatus);
 
-        // SOURCE INFORMATION
-
         const sourceInfo = document.createElement("p");
 
         sourceInfo.textContent =
@@ -1422,8 +1423,6 @@ function renderQuestions() {
             }`;
 
         metadata.appendChild(sourceInfo);
-
-        // DUPLICATE WARNING
 
         if (question.duplicate) {
             const duplicateWarning =
@@ -1436,8 +1435,6 @@ function renderQuestions() {
 
             metadata.appendChild(duplicateWarning);
         }
-
-        // VALIDATION
 
         const validation = validateRecord(question);
 
@@ -1629,7 +1626,8 @@ elements.extract.addEventListener("click", async () => {
         );
 
     } finally {
-        elements.extract.disabled = false;
+        elements.extract.disabled =
+            !(currentUser && currentUser.uid === ADMIN_UID);
 
         updateSubmitButton();
     }
@@ -1793,7 +1791,8 @@ elements.matchAnswers.addEventListener("click", async () => {
         );
 
     } finally {
-        elements.matchAnswers.disabled = false;
+        elements.matchAnswers.disabled =
+            !(currentUser && currentUser.uid === ADMIN_UID);
     }
 });
 
@@ -1850,7 +1849,12 @@ async function uploadQuestionImage(file, questionNumber) {
 // SUBMIT TO FIREBASE PENDING REVIEW
 // ==================================================
 
-elements.submitReviewed.addEventListener("click", async () => {
+elements.submitReviewed.addEventListener("click", async event => {
+    event.preventDefault();
+
+    // Prevent double clicks and duplicate submissions.
+    if (isSubmitting) return;
+
     try {
         if (
             !currentUser ||
@@ -1863,7 +1867,7 @@ elements.submitReviewed.addEventListener("click", async () => {
 
         if (
             pdfDerived &&
-            !elements.rightsConfirmed.checked
+            !elements.rightsConfirmed?.checked
         ) {
             throw new Error(
                 "Confirm that you have permission to submit these questions."
@@ -1902,10 +1906,11 @@ elements.submitReviewed.addEventListener("click", async () => {
             }
         }
 
-        elements.submitReviewed.disabled = true;
+        isSubmitting = true;
+        updateSubmitButton();
 
         showStatus(
-            "Submitting questions to the review queue..."
+            "Submitting questions to the Final Approval Queue..."
         );
 
         const queueRef = ref(
@@ -2005,7 +2010,7 @@ elements.submitReviewed.addEventListener("click", async () => {
         }
 
         showStatus(
-            `Successfully submitted ${submitted.length} questions to pending review.`
+            `Successfully submitted ${submitted.length} questions to the Final Approval Queue.`
         );
 
         extractedQuestions.forEach(question => {
@@ -2021,6 +2026,9 @@ elements.submitReviewed.addEventListener("click", async () => {
 
         questionPDF = null;
         questionPDFPages = [];
+
+        pdfDerived = false;
+        syntheticMode = false;
 
         elements.reviewList.innerHTML = "";
 
@@ -2040,6 +2048,7 @@ elements.submitReviewed.addEventListener("click", async () => {
         );
 
     } finally {
+        isSubmitting = false;
         updateSubmitButton();
     }
 });
