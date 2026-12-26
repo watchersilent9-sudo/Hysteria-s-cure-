@@ -103,7 +103,8 @@
             margin-top: 14px;
         }
 
-        .task-actions .delete-button {
+        .task-actions .delete-button,
+        .wheel-delete {
             background: #a33b4b;
         }
 
@@ -145,6 +146,214 @@
         .empty-message {
             text-align: center;
             padding: 20px;
+        }
+
+        /* Decision Wheel */
+
+        .wheel-intro {
+            margin-bottom: 18px;
+        }
+
+        .wheel-form {
+            display: grid;
+            gap: 13px;
+            margin-top: 18px;
+        }
+
+        .wheel-form label {
+            display: grid;
+            gap: 7px;
+        }
+
+        .wheel-form input,
+        .wheel-form textarea {
+            width: 100%;
+            padding: 11px;
+            border-radius: 8px;
+            border: 1px solid var(--border, #777);
+            background: var(--bg-secondary, #151521);
+            color: var(--text-primary, #f4f2ff);
+            font: inherit;
+        }
+
+        .wheel-form textarea {
+            resize: vertical;
+            min-height: 125px;
+        }
+
+        .wheel-primary,
+        .wheel-secondary,
+        .wheel-delete,
+        .spin-button {
+            border: none;
+            border-radius: 8px;
+            padding: 11px 15px;
+            color: white;
+            font: inherit;
+            cursor: pointer;
+        }
+
+        .wheel-primary,
+        .spin-button {
+            background: var(--accent, #8060d0);
+        }
+
+        .wheel-secondary {
+            background: #45455f;
+        }
+
+        .wheel-delete {
+            background: #a33b4b;
+        }
+
+        .wheel-library {
+            display: grid;
+            gap: 12px;
+            margin-top: 15px;
+        }
+
+        .wheel-entry {
+            padding: 14px;
+            border-radius: 10px;
+            background: var(--bg-secondary, #151521);
+            border: 1px solid var(--border, rgba(255,255,255,.1));
+        }
+
+        .wheel-entry.selected {
+            border-color: var(--accent, #8060d0);
+        }
+
+        .wheel-entry h3 {
+            margin: 0 0 7px;
+            overflow-wrap: anywhere;
+        }
+
+        .wheel-entry p {
+            margin: 5px 0;
+            font-size: .9rem;
+        }
+
+        .wheel-entry-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 12px;
+        }
+
+        .wheel-entry-actions button {
+            padding: 8px 12px;
+            border: none;
+            border-radius: 7px;
+            color: white;
+            background: #45455f;
+            cursor: pointer;
+            font: inherit;
+        }
+
+        .wheel-entry-actions .wheel-delete {
+            background: #a33b4b;
+        }
+
+        .wheel-area {
+            display: grid;
+            justify-items: center;
+            gap: 17px;
+            padding: 20px 0 8px;
+        }
+
+        .wheel-pointer {
+            width: 0;
+            height: 0;
+            border-left: 13px solid transparent;
+            border-right: 13px solid transparent;
+            border-top: 25px solid #f0c75e;
+            position: relative;
+            z-index: 2;
+            margin-bottom: -18px;
+        }
+
+        .decision-wheel {
+            width: min(290px, 75vw);
+            aspect-ratio: 1;
+            border-radius: 50%;
+            border: 7px solid #d7c8ff;
+            box-shadow: 0 0 0 5px rgba(128,96,208,.2),
+                        0 8px 25px rgba(0,0,0,.35);
+            background: conic-gradient(
+                #8060d0 0deg 90deg,
+                #287b78 90deg 180deg,
+                #a33b4b 180deg 270deg,
+                #b58a35 270deg 360deg
+            );
+            transition: transform 4s cubic-bezier(.12,.75,.15,1);
+            position: relative;
+        }
+
+        .wheel-centre {
+            position: absolute;
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            background: #f0c75e;
+            border: 5px solid #fff;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            box-shadow: 0 2px 8px rgba(0,0,0,.3);
+        }
+
+        .wheel-options-display {
+            width: 100%;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .wheel-option-chip {
+            padding: 7px 11px;
+            border-radius: 20px;
+            background: var(--bg-secondary, #151521);
+            border: 1px solid var(--border, rgba(255,255,255,.1));
+            font-size: .88rem;
+            overflow-wrap: anywhere;
+        }
+
+        .spin-button {
+            min-width: 150px;
+            font-weight: bold;
+            padding: 13px 25px;
+        }
+
+        .wheel-result {
+            width: 100%;
+            text-align: center;
+            padding: 17px;
+            border-radius: 10px;
+            background: var(--bg-secondary, #151521);
+            border: 1px solid var(--border, rgba(255,255,255,.1));
+        }
+
+        .wheel-result strong {
+            display: block;
+            color: var(--text-primary, #f4f2ff);
+            font-size: 1.3rem;
+            margin-top: 7px;
+            overflow-wrap: anywhere;
+        }
+
+        .wheel-result-label {
+            font-size: .85rem;
+            color: var(--text-secondary, #aaa9c0);
+        }
+
+        .wheel-hidden {
+            display: none !important;
+        }
+
+        @media (max-width: 500px) {
+            .plan-card { padding: 17px; }
+            .decision-wheel { width: min(250px, 72vw); }
         }
     </style>
 </head>
@@ -197,24 +406,14 @@
 
             <label>
                 Subject
-                <input
-                    id="subject"
-                    type="text"
-                    maxlength="80"
-                    placeholder="e.g. Biology"
-                    required
-                >
+                <input id="subject" type="text" maxlength="80"
+                    placeholder="e.g. Biology" required>
             </label>
 
             <label>
                 Topic
-                <input
-                    id="topic"
-                    type="text"
-                    maxlength="120"
-                    placeholder="e.g. Excretion"
-                    required
-                >
+                <input id="topic" type="text" maxlength="120"
+                    placeholder="e.g. Excretion" required>
             </label>
 
             <label>
@@ -228,12 +427,8 @@
 
             <label>
                 Study Notes
-                <textarea
-                    id="notes"
-                    rows="3"
-                    maxlength="1000"
-                    placeholder="What do you need to cover?"
-                ></textarea>
+                <textarea id="notes" rows="3" maxlength="1000"
+                    placeholder="What do you need to cover?"></textarea>
             </label>
 
             <button type="submit" id="add-task-button">
@@ -251,6 +446,83 @@
         </p>
 
         <div id="task-list"></div>
+    </section>
+
+    <!-- DECISION WHEEL -->
+
+    <section class="plan-card" id="decision-wheel-section">
+        <h2>Decision Wheel</h2>
+
+        <p class="wheel-intro">
+            Create your own wheels, add options and let chance make the selection.
+            You can save different wheels for different purposes.
+        </p>
+
+        <div id="wheel-status" role="status" aria-live="polite">
+            Loading your saved wheels...
+        </div>
+
+        <div class="wheel-area">
+            <div class="wheel-pointer"></div>
+
+            <div id="decision-wheel" class="decision-wheel">
+                <div class="wheel-centre"></div>
+            </div>
+
+            <div id="wheel-options-display" class="wheel-options-display">
+            </div>
+
+            <button type="button" id="spin-wheel-button"
+                class="spin-button" disabled>
+                Spin the Wheel
+            </button>
+
+            <div id="wheel-result" class="wheel-result wheel-hidden"
+                aria-live="polite">
+                <span class="wheel-result-label">Selected result</span>
+                <strong id="wheel-result-text"></strong>
+            </div>
+        </div>
+
+        <hr style="border-color:var(--border, rgba(255,255,255,.1)); margin:25px 0;">
+
+        <h3>My Saved Wheels</h3>
+
+        <div id="wheel-library" class="wheel-library">
+            <p class="empty-message">Loading wheels...</p>
+        </div>
+
+        <hr style="border-color:var(--border, rgba(255,255,255,.1)); margin:25px 0;">
+
+        <h3 id="wheel-form-heading">Create a New Wheel</h3>
+
+        <form id="wheel-form" class="wheel-form">
+
+            <label>
+                Wheel Name
+                <input id="wheel-name" type="text" maxlength="60"
+                    placeholder="e.g. Today's Study Subject" required>
+            </label>
+
+            <label>
+                Wheel Options
+                <textarea id="wheel-options" maxlength="4000"
+                    placeholder="Enter one option per line&#10;Biology&#10;Chemistry&#10;Physics"
+                    required></textarea>
+            </label>
+
+            <p>Enter at least 2 options. Each option should be on a separate line. You can add up to 30 options.</p>
+
+            <button type="submit" id="save-wheel-button" class="wheel-primary">
+                Save Wheel
+            </button>
+
+            <button type="button" id="cancel-wheel-edit"
+                class="wheel-secondary wheel-hidden">
+                Cancel Editing
+            </button>
+
+        </form>
     </section>
 
 </main>
@@ -274,6 +546,10 @@ import {
     remove
 } from "https://www.gstatic.com/firebasejs/13.0.0/firebase-database.js";
 
+
+/* =====================================
+   EXISTING STUDY PLAN
+===================================== */
 
 const form = document.getElementById("plan-form");
 const taskList = document.getElementById("task-list");
@@ -301,10 +577,7 @@ function showStatus(message) {
 
 
 function getTasksReference() {
-    return ref(
-        database,
-        `users/${currentUser.uid}/studyPlan`
-    );
+    return ref(database, `users/${currentUser.uid}/studyPlan`);
 }
 
 
@@ -324,7 +597,6 @@ function updateStatistics() {
 function createTaskElement(id, taskData) {
 
     const task = document.createElement("article");
-
     task.className = "task-item";
 
     if (taskData.completed === true) {
@@ -332,33 +604,27 @@ function createTaskElement(id, taskData) {
     }
 
     const heading = document.createElement("h3");
-
     heading.textContent =
         `${taskData.subject || "Subject"} — ${taskData.topic || "Topic"}`;
 
     const priority = document.createElement("p");
-
     priority.className = "priority";
     priority.textContent = `Priority: ${taskData.priority || "Medium"}`;
 
     const notes = document.createElement("p");
-
     notes.textContent = taskData.notes
         ? `Notes: ${taskData.notes}`
         : "No additional notes.";
 
     const state = document.createElement("p");
-
     state.textContent = taskData.completed
         ? "Status: Completed"
         : "Status: Pending";
 
     const actions = document.createElement("div");
-
     actions.className = "task-actions";
 
     const completeButton = document.createElement("button");
-
     completeButton.type = "button";
     completeButton.className = "complete-button";
 
@@ -404,9 +670,7 @@ function createTaskElement(id, taskData) {
 
     });
 
-
     const deleteButton = document.createElement("button");
-
     deleteButton.type = "button";
     deleteButton.className = "delete-button";
     deleteButton.textContent = "Delete Task";
@@ -430,7 +694,6 @@ function createTaskElement(id, taskData) {
             delete tasks[id];
 
             renderTasks();
-
             showStatus("Study task deleted.");
 
         } catch (error) {
@@ -444,7 +707,6 @@ function createTaskElement(id, taskData) {
         }
 
     });
-
 
     actions.appendChild(completeButton);
     actions.appendChild(deleteButton);
@@ -468,7 +730,6 @@ function renderTasks() {
     if (entries.length === 0) {
 
         const empty = document.createElement("p");
-
         empty.className = "empty-message";
         empty.textContent = "You have no study tasks yet.";
 
@@ -484,9 +745,7 @@ function renderTasks() {
         });
 
         entries.forEach(([id, taskData]) => {
-            taskList.appendChild(
-                createTaskElement(id, taskData)
-            );
+            taskList.appendChild(createTaskElement(id, taskData));
         });
 
     }
@@ -523,9 +782,7 @@ async function loadTasks() {
     } catch (error) {
 
         console.error("Study plan loading error:", error);
-
         tasks = {};
-
         renderTasks();
 
         showStatus(
@@ -569,14 +826,16 @@ form.addEventListener("submit", async event => {
 
         const newTaskRef = push(getTasksReference());
 
+        const now = Date.now();
+
         const taskData = {
             subject,
             topic,
             priority,
             notes,
             completed: false,
-            createdAt: Date.now(),
-            updatedAt: Date.now()
+            createdAt: now,
+            updatedAt: now
         };
 
         await set(newTaskRef, taskData);
@@ -584,7 +843,6 @@ form.addEventListener("submit", async event => {
         tasks[newTaskRef.key] = taskData;
 
         renderTasks();
-
         form.reset();
 
         showStatus("Your study task has been saved.");
@@ -607,6 +865,593 @@ form.addEventListener("submit", async event => {
 });
 
 
+/* =====================================
+   DECISION WHEEL
+===================================== */
+
+const wheelElement = document.getElementById("decision-wheel");
+const wheelStatus = document.getElementById("wheel-status");
+const wheelLibrary = document.getElementById("wheel-library");
+
+const wheelForm = document.getElementById("wheel-form");
+const wheelNameInput = document.getElementById("wheel-name");
+const wheelOptionsInput = document.getElementById("wheel-options");
+
+const wheelFormHeading = document.getElementById("wheel-form-heading");
+const saveWheelButton = document.getElementById("save-wheel-button");
+const cancelWheelEditButton = document.getElementById("cancel-wheel-edit");
+
+const spinButton = document.getElementById("spin-wheel-button");
+const wheelOptionsDisplay = document.getElementById("wheel-options-display");
+
+const wheelResult = document.getElementById("wheel-result");
+const wheelResultText = document.getElementById("wheel-result-text");
+
+let savedWheels = {};
+let selectedWheelId = null;
+let editingWheelId = null;
+let wheelSpinning = false;
+let wheelRotation = 0;
+
+
+function showWheelStatus(message) {
+    wheelStatus.textContent = message;
+}
+
+
+function getWheelsReference() {
+    return ref(
+        database,
+        `users/${currentUser.uid}/decisionWheels`
+    );
+}
+
+
+function getWheelOptions(wheel) {
+
+    if (!wheel || !wheel.options) {
+        return [];
+    }
+
+    if (Array.isArray(wheel.options)) {
+        return wheel.options.filter(
+            option => typeof option === "string"
+        );
+    }
+
+    return Object.values(wheel.options).filter(
+        option => typeof option === "string"
+    );
+}
+
+
+function hideWheelResult() {
+    wheelResult.classList.add("wheel-hidden");
+    wheelResultText.textContent = "";
+}
+
+
+function resetWheelForm() {
+
+    wheelForm.reset();
+    editingWheelId = null;
+
+    wheelFormHeading.textContent = "Create a New Wheel";
+    saveWheelButton.textContent = "Save Wheel";
+
+    cancelWheelEditButton.classList.add("wheel-hidden");
+}
+
+
+function editWheel(id) {
+
+    const wheel = savedWheels[id];
+
+    if (!wheel) return;
+
+    editingWheelId = id;
+
+    wheelNameInput.value = wheel.name || "";
+    wheelOptionsInput.value = getWheelOptions(wheel).join("\n");
+
+    wheelFormHeading.textContent = "Edit Wheel";
+    saveWheelButton.textContent = "Update Wheel";
+
+    cancelWheelEditButton.classList.remove("wheel-hidden");
+
+    document.getElementById("decision-wheel-section").scrollIntoView({
+        behavior: "smooth",
+        block: "start"
+    });
+
+}
+
+
+function selectWheel(id) {
+
+    if (!savedWheels[id]) return;
+
+    selectedWheelId = id;
+
+    wheelRotation = 0;
+    wheelElement.style.transition = "none";
+    wheelElement.style.transform = "rotate(0deg)";
+
+    renderWheelLibrary();
+    renderSelectedWheel();
+
+    showWheelStatus("Wheel selected. You can spin it whenever you're ready.");
+}
+
+
+function renderSelectedWheel() {
+
+    const wheel = savedWheels[selectedWheelId];
+
+    if (!wheel) {
+
+        spinButton.disabled = true;
+        wheelOptionsDisplay.replaceChildren();
+
+        wheelElement.style.background = "";
+        hideWheelResult();
+
+        return;
+    }
+
+    const options = getWheelOptions(wheel);
+
+    spinButton.disabled = options.length < 2;
+
+    const colours = [
+        "#8060d0",
+        "#287b78",
+        "#a33b4b",
+        "#b58a35",
+        "#4d6caa",
+        "#9b5590",
+        "#3e8561",
+        "#a66b39"
+    ];
+
+    const segmentSize = 360 / options.length;
+
+    const segments = options.map((option, index) => {
+        const start = index * segmentSize;
+        const end = (index + 1) * segmentSize;
+
+        return `${colours[index % colours.length]} ${start}deg ${end}deg`;
+    });
+
+    wheelElement.style.background =
+        `conic-gradient(${segments.join(", ")})`;
+
+    wheelOptionsDisplay.replaceChildren();
+
+    options.forEach((option, index) => {
+
+        const chip = document.createElement("span");
+
+        chip.className = "wheel-option-chip";
+        chip.textContent = `${index + 1}. ${option}`;
+
+        wheelOptionsDisplay.appendChild(chip);
+
+    });
+
+    hideWheelResult();
+}
+
+
+function renderWheelLibrary() {
+
+    wheelLibrary.replaceChildren();
+
+    const entries = Object.entries(savedWheels);
+
+    if (entries.length === 0) {
+
+        const empty = document.createElement("p");
+
+        empty.className = "empty-message";
+        empty.textContent =
+            "You haven't created a wheel yet. Create your first one below.";
+
+        wheelLibrary.appendChild(empty);
+
+        return;
+    }
+
+    entries.sort((a, b) => {
+        return Number(b[1].updatedAt || b[1].createdAt || 0) -
+               Number(a[1].updatedAt || a[1].createdAt || 0);
+    });
+
+    entries.forEach(([id, wheel]) => {
+
+        const card = document.createElement("article");
+
+        card.className = "wheel-entry";
+
+        if (id === selectedWheelId) {
+            card.classList.add("selected");
+        }
+
+        const heading = document.createElement("h3");
+        heading.textContent = wheel.name || "Unnamed Wheel";
+
+        const details = document.createElement("p");
+
+        const options = getWheelOptions(wheel);
+
+        details.textContent = `${options.length} options`;
+
+        const lastResult = document.createElement("p");
+
+        lastResult.textContent = wheel.lastResult
+            ? `Last result: ${wheel.lastResult}`
+            : "Not spun yet.";
+
+        const actions = document.createElement("div");
+        actions.className = "wheel-entry-actions";
+
+        const selectButton = document.createElement("button");
+        selectButton.type = "button";
+        selectButton.textContent =
+            id === selectedWheelId ? "Selected" : "Select";
+
+        selectButton.addEventListener("click", () => {
+            selectWheel(id);
+        });
+
+        const editButton = document.createElement("button");
+        editButton.type = "button";
+        editButton.textContent = "Edit";
+
+        editButton.addEventListener("click", () => {
+            editWheel(id);
+        });
+
+        const deleteButton = document.createElement("button");
+        deleteButton.type = "button";
+        deleteButton.className = "wheel-delete";
+        deleteButton.textContent = "Delete";
+
+        deleteButton.addEventListener("click", async () => {
+
+            const confirmed = window.confirm(
+                `Delete "${wheel.name}"? This cannot be undone.`
+            );
+
+            if (!confirmed) return;
+
+            deleteButton.disabled = true;
+
+            try {
+
+                await remove(
+                    ref(
+                        database,
+                        `users/${currentUser.uid}/decisionWheels/${id}`
+                    )
+                );
+
+                delete savedWheels[id];
+
+                if (selectedWheelId === id) {
+                    selectedWheelId = null;
+                    renderSelectedWheel();
+                }
+
+                if (editingWheelId === id) {
+                    resetWheelForm();
+                }
+
+                renderWheelLibrary();
+
+                showWheelStatus("Wheel deleted successfully.");
+
+            } catch (error) {
+
+                console.error("Wheel deletion error:", error);
+
+                showWheelStatus(
+                    "Could not delete the wheel. Check your Firebase permissions."
+                );
+
+                deleteButton.disabled = false;
+            }
+
+        });
+
+        actions.appendChild(selectButton);
+        actions.appendChild(editButton);
+        actions.appendChild(deleteButton);
+
+        card.appendChild(heading);
+        card.appendChild(details);
+        card.appendChild(lastResult);
+        card.appendChild(actions);
+
+        wheelLibrary.appendChild(card);
+
+    });
+
+}
+
+
+async function loadWheels() {
+
+    showWheelStatus("Loading your saved wheels...");
+
+    try {
+
+        const snapshot = await get(getWheelsReference());
+
+        savedWheels = snapshot.exists()
+            ? snapshot.val()
+            : {};
+
+        if (!savedWheels || typeof savedWheels !== "object") {
+            savedWheels = {};
+        }
+
+        const firstWheelId = Object.keys(savedWheels)[0];
+
+        if (selectedWheelId && savedWheels[selectedWheelId]) {
+            // Keep the current selection.
+        } else {
+            selectedWheelId = firstWheelId || null;
+        }
+
+        renderWheelLibrary();
+        renderSelectedWheel();
+
+        showWheelStatus(
+            Object.keys(savedWheels).length
+                ? "Your saved wheels have been loaded."
+                : "No saved wheels yet. Create your first wheel."
+        );
+
+    } catch (error) {
+
+        console.error("Wheel loading error:", error);
+
+        savedWheels = {};
+        selectedWheelId = null;
+
+        renderWheelLibrary();
+        renderSelectedWheel();
+
+        showWheelStatus(
+            "Could not load your wheels. Check your Firebase permissions or connection."
+        );
+
+    }
+
+}
+
+
+wheelForm.addEventListener("submit", async event => {
+
+    event.preventDefault();
+
+    if (!currentUser || wheelSpinning) return;
+
+    const name = wheelNameInput.value.trim();
+
+    const options = wheelOptionsInput.value
+        .split("\n")
+        .map(option => option.trim())
+        .filter(Boolean);
+
+    if (!name) {
+        showWheelStatus("Please enter a name for your wheel.");
+        return;
+    }
+
+    if (options.length < 2) {
+        showWheelStatus("A wheel needs at least 2 options.");
+        return;
+    }
+
+    if (options.length > 30) {
+        showWheelStatus("A wheel can contain a maximum of 30 options.");
+        return;
+    }
+
+    if (options.some(option => option.length > 120)) {
+        showWheelStatus("Each option must be 120 characters or fewer.");
+        return;
+    }
+
+    if (name.length > 60) {
+        showWheelStatus("The wheel name is too long.");
+        return;
+    }
+
+    saveWheelButton.disabled = true;
+    saveWheelButton.textContent = "Saving...";
+
+    try {
+
+        const now = Date.now();
+
+        const optionsObject = {};
+
+        options.forEach((option, index) => {
+            optionsObject[String(index)] = option;
+        });
+
+        if (editingWheelId) {
+
+            const oldWheel = savedWheels[editingWheelId];
+
+            const updatedWheel = {
+                ...oldWheel,
+                name,
+                options: optionsObject,
+                updatedAt: now
+            };
+
+            await update(
+                ref(
+                    database,
+                    `users/${currentUser.uid}/decisionWheels/${editingWheelId}`
+                ),
+                updatedWheel
+            );
+
+            savedWheels[editingWheelId] = updatedWheel;
+
+            selectedWheelId = editingWheelId;
+
+            showWheelStatus("Your wheel has been updated.");
+
+        } else {
+
+            const newWheelRef = push(getWheelsReference());
+
+            const newWheel = {
+                name,
+                options: optionsObject,
+                createdAt: now,
+                updatedAt: now
+            };
+
+            await set(newWheelRef, newWheel);
+
+            savedWheels[newWheelRef.key] = newWheel;
+            selectedWheelId = newWheelRef.key;
+
+            showWheelStatus("Your new wheel has been saved.");
+
+        }
+
+        resetWheelForm();
+
+        renderWheelLibrary();
+        renderSelectedWheel();
+
+    } catch (error) {
+
+        console.error("Wheel save error:", error);
+
+        showWheelStatus(
+            "Could not save your wheel. Firebase permissions may need updating."
+        );
+
+    } finally {
+
+        saveWheelButton.disabled = false;
+
+        saveWheelButton.textContent = editingWheelId
+            ? "Update Wheel"
+            : "Save Wheel";
+
+    }
+
+});
+
+
+cancelWheelEditButton.addEventListener("click", () => {
+    resetWheelForm();
+    showWheelStatus("Editing cancelled.");
+});
+
+
+spinButton.addEventListener("click", async () => {
+
+    if (wheelSpinning || !selectedWheelId || !currentUser) {
+        return;
+    }
+
+    const wheel = savedWheels[selectedWheelId];
+
+    if (!wheel) return;
+
+    const options = getWheelOptions(wheel);
+
+    if (options.length < 2) {
+        showWheelStatus("This wheel needs at least 2 options.");
+        return;
+    }
+
+    wheelSpinning = true;
+    spinButton.disabled = true;
+    spinButton.textContent = "Spinning...";
+
+    hideWheelResult();
+
+    const selectedIndex = Math.floor(Math.random() * options.length);
+    const selectedOption = options[selectedIndex];
+
+    const segmentSize = 360 / options.length;
+
+    const segmentCentre = (selectedIndex + 0.5) * segmentSize;
+
+    const targetAngle = (360 - segmentCentre + 360) % 360;
+
+    wheelRotation += 360 * 5 + targetAngle;
+
+    wheelElement.style.transition =
+        "transform 4s cubic-bezier(.12,.75,.15,1)";
+
+    wheelElement.style.transform =
+        `rotate(${wheelRotation}deg)`;
+
+    await new Promise(resolve => setTimeout(resolve, 4100));
+
+    wheelResultText.textContent = selectedOption;
+    wheelResult.classList.remove("wheel-hidden");
+
+    const now = Date.now();
+
+    try {
+
+        await update(
+            ref(
+                database,
+                `users/${currentUser.uid}/decisionWheels/${selectedWheelId}`
+            ),
+            {
+                lastResult: selectedOption,
+                lastSpunAt: now,
+                updatedAt: now
+            }
+        );
+
+        savedWheels[selectedWheelId].lastResult = selectedOption;
+        savedWheels[selectedWheelId].lastSpunAt = now;
+        savedWheels[selectedWheelId].updatedAt = now;
+
+        renderWheelLibrary();
+
+        showWheelStatus("Your wheel has selected an option.");
+
+    } catch (error) {
+
+        console.error("Wheel result save error:", error);
+
+        showWheelStatus(
+            "The result was selected, but could not be saved to Firebase."
+        );
+
+    } finally {
+
+        wheelSpinning = false;
+        spinButton.disabled = false;
+        spinButton.textContent = "Spin Again";
+
+    }
+
+});
+
+
+/* =====================================
+   AUTHENTICATION
+===================================== */
+
 onAuthStateChanged(auth, async user => {
 
     if (!user) {
@@ -616,7 +1461,10 @@ onAuthStateChanged(auth, async user => {
 
     currentUser = user;
 
-    await loadTasks();
+    await Promise.all([
+        loadTasks(),
+        loadWheels()
+    ]);
 
 });
 
