@@ -61,7 +61,6 @@ function isUsableQuestion(question) {
     question &&
     question.id &&
     question.subject.trim() &&
-    question.topic.trim() &&
     question.question.trim() &&
     Number.isInteger(question.difficulty) &&
     question.difficulty >= 1 &&
