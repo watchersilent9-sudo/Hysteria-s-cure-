@@ -1,6 +1,6 @@
 
 /* Hysteria's Cure — Algorithm Collapse v0.3
- * Deterministic variant generation with source/answer integrity checks.
+ * Randomised variant generation with source/answer integrity checks.
  * This module does not prove academic correctness or semantic equivalence.
  * Original records are never modified; returned variants are immutable.
  */
@@ -15,6 +15,47 @@ function stableHash(value) {
     hash = Math.imul(hash, 16777619);
   }
   return hash >>> 0;
+}
+
+/* Unbiased secure random integer generation. */
+function secureRandomInt(max) {
+  if (!Number.isInteger(max) || max < 1) {
+    throw new Error("Invalid random range.");
+  }
+
+  if (
+    !globalThis.crypto ||
+    typeof globalThis.crypto.getRandomValues !== "function"
+  ) {
+    throw new Error("Secure randomisation is unavailable.");
+  }
+
+  const range = 0x100000000;
+  const limit = range - (range % max);
+  const values = new Uint32Array(1);
+
+  do {
+    globalThis.crypto.getRandomValues(values);
+  } while (values[0] >= limit);
+
+  return values[0] % max;
+}
+
+/* Generate a unique ID using Web Crypto. */
+function createVariantId() {
+  if (
+    !globalThis.crypto ||
+    typeof globalThis.crypto.getRandomValues !== "function"
+  ) {
+    throw new Error("Secure variant ID generation is unavailable.");
+  }
+
+  const bytes = new Uint8Array(16);
+  globalThis.crypto.getRandomValues(bytes);
+
+  return "ac_" + Array.from(bytes)
+    .map(byte => byte.toString(16).padStart(2, "0"))
+    .join("");
 }
 
 function normalizeComparableText(value) {
@@ -53,7 +94,6 @@ function findDuplicateOptions(options) {
   return duplicates;
 }
 
-/** Validate an original Question Bank record before transformation. */
 export function validateOriginalQuestion(question) {
   const errors = [];
   const warnings = [];
@@ -130,40 +170,25 @@ export function validateOriginalQuestion(question) {
   };
 }
 
-function rotateOptions(options, answerIndex, seed, targetAnswerIndex) {
-  const distractorOrder = [0, 1, 2, 3].filter(
-    index => index !== answerIndex
-  );
+/*
+ * Shuffle all four options independently.
+ * The answer index is recalculated from the shuffled source order.
+ */
+function rotateOptions(options, answerIndex) {
+  const order = [0, 1, 2, 3];
 
-  let state = seed || 1;
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = secureRandomInt(i + 1);
 
-  for (let i = distractorOrder.length - 1; i > 0; i--) {
-    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
-    const j = state % (i + 1);
-
-    [distractorOrder[i], distractorOrder[j]] = [
-      distractorOrder[j],
-      distractorOrder[i]
+    [order[i], order[j]] = [
+      order[j],
+      order[i]
     ];
-  }
-
-  const answerPosition =
-    ((targetAnswerIndex % OPTION_COUNT) + OPTION_COUNT) % OPTION_COUNT;
-
-  const order = [];
-  let distractorCursor = 0;
-
-  for (let position = 0; position < OPTION_COUNT; position++) {
-    order.push(
-      position === answerPosition
-        ? answerIndex
-        : distractorOrder[distractorCursor++]
-    );
   }
 
   return {
     options: order.map(index => options[index]),
-    answerIndex: answerPosition,
+    answerIndex: order.indexOf(answerIndex),
     sourceOptionOrder: order
   };
 }
@@ -230,10 +255,6 @@ function deepFreeze(value) {
   return value;
 }
 
-/**
- * Validate structural integrity.
- * This is not an academic or semantic verifier.
- */
 export function validateCollapseVariant(
   variant,
   originalQuestion = null
@@ -505,7 +526,6 @@ const FRAMES = [
     `Choose the most accurate answer to the question below: ${question}`
 ];
 
-/** Return the next sequence number for a source question. */
 export function getNextVariantSequence(existingVariants, questionId) {
   if (!Array.isArray(existingVariants)) return 1;
 
@@ -525,7 +545,6 @@ export function getNextVariantSequence(existingVariants, questionId) {
   );
 }
 
-/** Count correct-answer positions for one source question. */
 export function getAnswerPositionUsage(existingVariants, questionId) {
   const counts = [0, 0, 0, 0];
 
@@ -551,24 +570,6 @@ export function getAnswerPositionUsage(existingVariants, questionId) {
   return counts;
 }
 
-/**
- * Create an immutable preview variant.
- *
- * Optional config:
- * {
- *   rewriteType: "structural_collapse" | "context_collapse",
- *   questionRewrite: "..."
- * }
- *
- * Optional distractor mutation:
- * {
- *   distractorCandidates: [
- *     { sourceIndex: 1, text: "..." }
- *   ]
- * }
- *
- * Candidates must come from a trusted authoring/review process.
- */
 export function createCollapseVariant(
   questionId,
   question,
@@ -718,9 +719,7 @@ export function createCollapseVariant(
 
   const rotated = rotateOptions(
     workingOptions,
-    original.answerIndex,
-    versionSeed,
-    sequence - 1
+    original.answerIndex
   );
 
   const mappedOrder = rotated.sourceOptionOrder.map(
@@ -739,10 +738,7 @@ export function createCollapseVariant(
     transformations.push("distractor_mutation");
   }
 
-  const variantId =
-    `ac_${stableHash(
-      `${questionId}:${sequence}:${versionSeed}`
-    ).toString(16)}`;
+  const variantId = createVariantId();
 
   const variant = {
     id: variantId,
@@ -782,7 +778,6 @@ export function createCollapseVariant(
   return deepFreeze(variant);
 }
 
-/** Format a validated variant for copying or preview. */
 export function formatVariantForCopy(variant) {
   const validation = validateCollapseVariant(variant);
 
