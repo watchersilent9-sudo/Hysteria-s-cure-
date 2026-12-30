@@ -1,11 +1,10 @@
+
 /*
  * Hysteria's Cure — Practice Question Engine
- * Algorithm Collapse v0.3 integration.
+ * Algorithm Collapse v0.4 — Shared Global Rotation
  *
  * Preserves:
  * - Seven-star difficulty selection
- * - Algorithm Collapse for every selected question
- * - Variant validation and original ID preservation
  * - Scoring, XP and progression
  * - Answer streaks and daily practice streaks
  * - Subject/topic performance statistics
@@ -13,21 +12,17 @@
  * - Firebase progress saving
  * - Gamer Quick Duel compatibility
  *
- * Progression correction:
- * - XP thresholds determine advancement exam eligibility.
- * - XP never automatically promotes a student.
- * - Official level and stage are preserved until an
- *   advancement exam confirms promotion.
- *
- * UI improvements:
- * - Distraction-free in-page practice workspace
- * - Setup panel hidden during normal practice
- * - Results displayed without leaving the page
- * - Updated feedback and session remarks
+ * Rotation:
+ * - Each question has its own 24-permutation history.
+ * - Firebase transactions reserve arrangements globally.
+ * - A new randomized cycle starts after all 24 are used.
+ * - Arrangements are reserved immediately before display.
+ * - Quick Duel uses the same preparation callback.
  */
 
 import { selectPracticeSetAsync } from "./question-selector.js";
 import { validateQuestionCatalogue } from "./question-catalogue.js";
+
 import {
   createCollapseVariant,
   validateCollapseVariant
@@ -48,13 +43,12 @@ const SUPABASE_FUNCTION_URL =
 const SUPABASE_PUBLISHABLE_KEY =
   "sb_publishable_wMSMx1WpGWn7Tk0zBUDAhg_Jlj8RWDO";
 
-/*
- * Retrieves a temporary signed URL for a published question image.
- */
+const ROTATION_PATH = "algorithmCollapseRotation";
+const ROTATION_VERSION = 1;
+const PERMUTATIONS_PER_CYCLE = 24;
+
 async function getPublishedQuestionImage(questionId) {
-  if (!questionId || !auth.currentUser) {
-    return null;
-  }
+  if (!questionId || !auth.currentUser) return null;
 
   try {
     const token = await auth.currentUser.getIdToken();
@@ -65,12 +59,10 @@ async function getPublishedQuestionImage(questionId) {
 
     const response = await fetch(SUPABASE_FUNCTION_URL, {
       method: "POST",
-
       headers: {
         Authorization: `Bearer ${token}`,
         apikey: SUPABASE_PUBLISHABLE_KEY
       },
-
       body: form
     });
 
@@ -82,18 +74,12 @@ async function getPublishedQuestionImage(questionId) {
 
     const result = await response.json();
 
-    return (
-      result.success && result.signedUrl
-        ? result.signedUrl
-        : null
-    );
+    return result.success && result.signedUrl
+      ? result.signedUrl
+      : null;
 
   } catch (error) {
-    console.warn(
-      "Question image unavailable:",
-      error
-    );
-
+    console.warn("Question image unavailable:", error);
     return null;
   }
 }
@@ -223,16 +209,325 @@ let savingSession = false;
 let questionArea = null;
 let resultsArea = null;
 
-const collapseSequences = new Map();
+let preparedQuestions = new Map();
+let preparingQuestionIndex = null;
+let renderRequestToken = 0;
+
+/* -------------------------------------------------------
+   PERMUTATION GENERATION
+------------------------------------------------------- */
+
+function generatePermutations(values) {
+  if (values.length <= 1) return [values];
+
+  const result = [];
+
+  for (let i = 0; i < values.length; i++) {
+    const remaining = values.filter((_, index) => index !== i);
+
+    for (const tail of generatePermutations(remaining)) {
+      result.push([values[i], ...tail]);
+    }
+  }
+
+  return result;
+}
+
+const ALL_PERMUTATIONS = generatePermutations([0, 1, 2, 3]);
+
+function secureRandomInt(max) {
+  if (!Number.isInteger(max) || max < 1) {
+    throw new Error("Invalid rotation random range.");
+  }
+
+  if (
+    !globalThis.crypto ||
+    typeof globalThis.crypto.getRandomValues !== "function"
+  ) {
+    throw new Error("Secure rotation randomisation is unavailable.");
+  }
+
+  const range = 0x100000000;
+  const limit = range - (range % max);
+  const values = new Uint32Array(1);
+
+  do {
+    globalThis.crypto.getRandomValues(values);
+  } while (values[0] >= limit);
+
+  return values[0] % max;
+}
+
+function createRandomPermutationOrder() {
+  const order = Array.from(
+    { length: PERMUTATIONS_PER_CYCLE },
+    (_, index) => index
+  );
+
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = secureRandomInt(i + 1);
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+
+  return order;
+}
+
+function isValidRotationOrder(order) {
+  return (
+    Array.isArray(order) &&
+    order.length === PERMUTATIONS_PER_CYCLE &&
+    order.every(
+      value =>
+        Number.isInteger(value) &&
+        value >= 0 &&
+        value < PERMUTATIONS_PER_CYCLE
+    ) &&
+    new Set(order).size === PERMUTATIONS_PER_CYCLE
+  );
+}
+
+/*
+ * Firebase keys cannot contain ".", "#", "$", "[", "]" or "/".
+ * Hex encoding avoids collisions caused by replacing characters.
+ */
+function encodeQuestionRotationKey(questionId) {
+  const source = String(questionId ?? "").trim();
+
+  if (!source) {
+    throw new Error("A question ID is required for global rotation.");
+  }
+
+  const bytes = new TextEncoder().encode(source);
+
+  if (bytes.length > 350) {
+    throw new Error(
+      "This question ID is too long for a rotation record."
+    );
+  }
+
+  return "q_" + Array.from(bytes)
+    .map(byte => byte.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+function isValidRotationState(state) {
+  return (
+    state &&
+    typeof state === "object" &&
+    state.version === ROTATION_VERSION &&
+    Number.isInteger(state.cycle) &&
+    state.cycle >= 1 &&
+    Number.isInteger(state.nextIndex) &&
+    state.nextIndex >= 0 &&
+    state.nextIndex <= PERMUTATIONS_PER_CYCLE &&
+    isValidRotationOrder(state.order)
+  );
+}
+
+/*
+ * Atomically reserves one permutation for a question.
+ *
+ * The random order is generated outside the transaction callback.
+ * Firebase may retry transaction callbacks, so randomness must not
+ * be regenerated inside that callback.
+ */
+async function reserveQuestionPermutation(questionId) {
+  const user = auth.currentUser;
+
+  if (!user) {
+    throw new Error(
+      "Sign in to use shared Algorithm Collapse rotation. " +
+      "A guest session cannot reserve a global arrangement."
+    );
+  }
+
+  const key = encodeQuestionRotationKey(questionId);
+  const rotationRef = ref(
+    database,
+    `${ROTATION_PATH}/${key}`
+  );
+
+  const nextCycleOrder = createRandomPermutationOrder();
+
+  const transactionResult = await runTransaction(
+    rotationRef,
+    currentData => {
+      let cycle;
+      let order;
+      let nextIndex;
+
+      if (!currentData) {
+        cycle = 1;
+        order = nextCycleOrder;
+        nextIndex = 0;
+
+      } else if (!isValidRotationState(currentData)) {
+        /*
+         * Corrupt or outdated state: begin a fresh cycle.
+         * This is visible in the stored record.
+         */
+        cycle = Math.max(
+          1,
+          Number(currentData.cycle) || 0
+        ) + 1;
+
+        order = nextCycleOrder;
+        nextIndex = 0;
+
+      } else if (
+        currentData.nextIndex >= PERMUTATIONS_PER_CYCLE
+      ) {
+        cycle = currentData.cycle + 1;
+        order = nextCycleOrder;
+        nextIndex = 0;
+
+      } else {
+        cycle = currentData.cycle;
+        order = currentData.order;
+        nextIndex = currentData.nextIndex;
+      }
+
+      const allocationIndex = nextIndex;
+      const permutationIndex = order[allocationIndex];
+      const sequence =
+        (cycle - 1) * PERMUTATIONS_PER_CYCLE +
+        allocationIndex + 1;
+
+      const optionOrder = ALL_PERMUTATIONS[permutationIndex];
+
+      return {
+        version: ROTATION_VERSION,
+        cycle,
+        nextIndex: allocationIndex + 1,
+        order,
+
+        totalAllocated: sequence,
+
+        lastAllocation: {
+          cycle,
+          index: allocationIndex,
+          sequence,
+          permutationIndex,
+          optionOrder,
+          allocatedAt: Date.now()
+        }
+      };
+    },
+    { applyLocally: false }
+  );
+
+  if (!transactionResult.committed) {
+    throw new Error(
+      "Firebase did not commit the global rotation reservation."
+    );
+  }
+
+  const state = transactionResult.snapshot.val();
+  const allocation = state?.lastAllocation;
+
+  if (
+    !allocation ||
+    !isValidRotationOrder(allocation.optionOrder) ||
+    !Number.isInteger(allocation.sequence) ||
+    allocation.sequence < 1
+  ) {
+    throw new Error(
+      "Firebase returned an invalid rotation allocation."
+    );
+  }
+
+  return {
+    cycle: allocation.cycle,
+    index: allocation.index,
+    sequence: allocation.sequence,
+    permutationIndex: allocation.permutationIndex,
+    optionOrder: [...allocation.optionOrder]
+  };
+}
+
+/* -------------------------------------------------------
+   QUESTION PREPARATION
+------------------------------------------------------- */
+
+async function prepareQuestionForPresentation(original) {
+  if (!original || typeof original !== "object") {
+    throw new Error("Cannot prepare an invalid question.");
+  }
+
+  const originalId = String(original.id ?? "").trim();
+
+  if (!originalId) {
+    throw new Error(
+      "A question without an original ID cannot use global rotation."
+    );
+  }
+
+  if (
+    !Array.isArray(original.options) ||
+    original.options.length !== 4
+  ) {
+    throw new Error(
+      `Question ${originalId} does not contain exactly four options.`
+    );
+  }
+
+  const allocation = await reserveQuestionPermutation(originalId);
+
+  const variant = createCollapseVariant(
+    originalId,
+    original,
+    allocation.sequence,
+    {
+      optionOrder: allocation.optionOrder
+    }
+  );
+
+  const validation = validateCollapseVariant(
+    variant,
+    original
+  );
+
+  if (!validation.valid) {
+    throw new Error(
+      "Algorithm Collapse validation failed: " +
+      validation.errors.join(" ")
+    );
+  }
+
+  return {
+    ...original,
+
+    id: originalId,
+    originalQuestionId: originalId,
+
+    question: variant.question,
+    options: [...variant.options],
+    answerIndex: variant.answerIndex,
+    explanation: variant.explanation,
+
+    algorithmCollapse: {
+      enabled: true,
+      variantId: variant.id,
+      sequence: variant.sequence,
+      cycle: allocation.cycle,
+      permutationIndex: allocation.permutationIndex,
+      optionOrder: [...allocation.optionOrder],
+      transformation: [...variant.transformation],
+      sourceOptionOrder: [...variant.sourceOptionOrder],
+
+      validation: {
+        valid: validation.valid,
+        answerContentPreserved:
+          validation.checks.answerContentPreserved,
+        optionsConsistent:
+          validation.checks.optionsConsistent
+      }
+    }
+  };
+}
 
 /* -------------------------------------------------------
    PROGRESSION
-
-   IMPORTANT:
-   XP determines eligibility, NOT official promotion.
-
-   Official level and stage are supplied from the
-   student's existing Firebase progress record.
 ------------------------------------------------------- */
 
 function calculateProgression(
@@ -241,7 +536,6 @@ function calculateProgression(
   officialStage = "Standard"
 ) {
   const xp = Math.max(0, Number(totalXP) || 0);
-
   const level = String(officialLevel || "Basic");
   const stage = String(officialStage || "Standard");
 
@@ -308,115 +602,6 @@ function calculateProgression(
 
 function getSessionPointsChange() {
   return sessionPointsEarned - sessionPointPenalties;
-}
-
-/* -------------------------------------------------------
-   ALGORITHM COLLAPSE
-------------------------------------------------------- */
-
-function collapsePracticeSet(questions) {
-  if (!Array.isArray(questions) || !questions.length) {
-    throw new Error(
-      "Algorithm Collapse received an empty question set."
-    );
-  }
-
-  const pendingSequences = new Map();
-  const collapsedQuestions = [];
-
-  for (let index = 0; index < questions.length; index++) {
-    const original = questions[index];
-    const originalId = String(original?.id ?? "").trim();
-
-    if (!originalId) {
-      throw new Error(
-        `Question ${index + 1} has no original question ID.`
-      );
-    }
-
-    if (
-      !Array.isArray(original.options) ||
-      original.options.length !== 4
-    ) {
-      throw new Error(
-        `Algorithm Collapse could not transform question ${index + 1} (${originalId}). ` +
-        "The current version requires exactly four answer options. " +
-        "No original question was substituted."
-      );
-    }
-
-    const previousSequence =
-      pendingSequences.get(originalId) ??
-      collapseSequences.get(originalId) ??
-      0;
-
-    const sequence = previousSequence + 1;
-
-    try {
-      const variant = createCollapseVariant(
-        originalId,
-        original,
-        sequence
-      );
-
-      const validation = validateCollapseVariant(
-        variant,
-        original
-      );
-
-      if (!validation.valid) {
-        throw new Error(validation.errors.join(" "));
-      }
-
-      const collapsedQuestion = {
-        ...original,
-
-        id: originalId,
-        originalQuestionId: originalId,
-
-        question: variant.question,
-        options: [...variant.options],
-        answerIndex: variant.answerIndex,
-        explanation: variant.explanation,
-
-        algorithmCollapse: {
-          enabled: true,
-          variantId: variant.id,
-          sequence: variant.sequence,
-          transformation: [...variant.transformation],
-          sourceOptionOrder: [...variant.sourceOptionOrder],
-
-          validation: {
-            valid: validation.valid,
-            answerContentPreserved:
-              validation.checks.answerContentPreserved,
-            optionsConsistent:
-              validation.checks.optionsConsistent
-          }
-        }
-      };
-
-      collapsedQuestions.push(collapsedQuestion);
-      pendingSequences.set(originalId, sequence);
-
-    } catch (error) {
-      throw new Error(
-        `Algorithm Collapse failed on question ${index + 1} (${originalId}): ${error.message}`
-      );
-    }
-  }
-
-  for (const [id, sequence] of pendingSequences.entries()) {
-    collapseSequences.set(id, sequence);
-  }
-
-  if (collapsedQuestions.length !== questions.length) {
-    throw new Error(
-      "Algorithm Collapse did not transform every selected question."
-    );
-  }
-
-  return collapsedQuestions;
 }
 
 /* -------------------------------------------------------
@@ -679,6 +864,10 @@ function leavePracticeWorkspace() {
 function resetSession() {
   leavePracticeWorkspace();
 
+  renderRequestToken++;
+  preparingQuestionIndex = null;
+  preparedQuestions.clear();
+
   currentQuestions = [];
   currentQuestionIndex = 0;
 
@@ -755,9 +944,7 @@ async function loadUserFaction() {
 ------------------------------------------------------- */
 
 function isUsableQuestion(question) {
-  if (!question || typeof question !== "object") {
-    return false;
-  }
+  if (!question || typeof question !== "object") return false;
 
   if (
     typeof question.question !== "string" ||
@@ -768,7 +955,7 @@ function isUsableQuestion(question) {
 
   if (
     !Array.isArray(question.options) ||
-    question.options.length < 2
+    question.options.length !== 4
   ) {
     return false;
   }
@@ -788,8 +975,9 @@ function isUsableQuestion(question) {
     difficulty >= 1 &&
     difficulty <= 7 &&
     question.options.every(option =>
-      typeof option === "string"
-    )
+      typeof option === "string" && option.trim()
+    ) &&
+    Boolean(String(question.id ?? "").trim())
   );
 }
 
@@ -814,18 +1002,13 @@ async function loadQuestions() {
       50,
       Math.max(
         1,
-        Number.parseInt(
-          questionCountSelect?.value || "10",
-          10
-        ) || 10
+        Number.parseInt(questionCountSelect?.value || "10", 10) || 10
       )
     );
 
     const strategy = practiceStrategy?.value || "random";
 
-    if (
-      !["random", "progressive", "challenge"].includes(strategy)
-    ) {
+    if (!["random", "progressive", "challenge"].includes(strategy)) {
       throw new Error("Please select a valid question order.");
     }
 
@@ -869,28 +1052,15 @@ async function loadQuestions() {
 
     if (!usableQuestions.length) {
       showMessage(
-        "No usable questions matched your subject, topic and star level. Try another search or difficulty."
+        "No usable questions matched your subject, topic and star level. " +
+        "The shared rotation system requires four options and a valid question ID."
       );
 
       return;
     }
 
-    showMessage(
-      `Applying Algorithm Collapse to all ${usableQuestions.length} selected questions...`
-    );
-
-    currentQuestions = collapsePracticeSet(usableQuestions);
-
-    if (
-      currentQuestions.length !== usableQuestions.length ||
-      currentQuestions.some(question =>
-        question.algorithmCollapse?.enabled !== true
-      )
-    ) {
-      throw new Error(
-        "Algorithm Collapse coverage check failed. The practice session has been stopped."
-      );
-    }
+    currentQuestions = usableQuestions;
+    preparedQuestions.clear();
 
     const gameMode = $("game-mode")?.value || "practice";
 
@@ -911,13 +1081,19 @@ async function loadQuestions() {
           detail: {
             questions: currentQuestions,
             faction: currentFaction,
-            mode: gameMode
+            mode: gameMode,
+
+            /*
+             * Quick Duel calls this for each question,
+             * immediately before displaying its round.
+             */
+            prepareQuestion: prepareQuestionForPresentation
           }
         })
       );
 
       showMessage(
-        `Quick Duel started. All ${currentQuestions.length} questions have been collapsed.`
+        `Quick Duel started. ${currentQuestions.length} original questions are ready for individual rotation reservations.`
       );
 
       return;
@@ -939,7 +1115,7 @@ async function loadQuestions() {
       factionExperience.independent;
 
     showMessage(
-      `${experience.name}: ${currentQuestions.length} questions found at ${selectedDifficulty}★. Algorithm Collapse applied to every question.`
+      `${experience.name}: ${currentQuestions.length} questions found at ${selectedDifficulty}★. Each arrangement will be reserved before its question is displayed.`
     );
 
     renderCurrentQuestion();
@@ -953,6 +1129,7 @@ async function loadQuestions() {
     console.error("Question engine error:", error);
 
     currentQuestions = [];
+    preparedQuestions.clear();
     leavePracticeWorkspace();
 
     if (questionArea) {
@@ -979,17 +1156,127 @@ async function loadQuestions() {
    QUESTION RENDERING
 ------------------------------------------------------- */
 
-function renderCurrentQuestion() {
-  if (!questionArea) return;
+async function renderCurrentQuestion() {
+  if (!questionArea || sessionFinished) return;
 
   if (currentQuestionIndex >= currentQuestions.length) {
     finishSession();
     return;
   }
 
+  if (preparingQuestionIndex === currentQuestionIndex) {
+    return;
+  }
+
+  const index = currentQuestionIndex;
+  const requestToken = ++renderRequestToken;
+
+  preparingQuestionIndex = index;
   answeringQuestion = false;
 
-  const question = currentQuestions[currentQuestionIndex];
+  questionArea.replaceChildren();
+  questionArea.hidden = false;
+  questionArea.classList.add("question-card-live");
+
+  questionArea.appendChild(
+    createElement("p", "question-eyebrow", "PREPARING YOUR NEXT CHALLENGE")
+  );
+
+  questionArea.appendChild(
+    createElement(
+      "p",
+      "hint",
+      "Reserving a globally unused answer arrangement..."
+    )
+  );
+
+  try {
+    let question = preparedQuestions.get(index);
+
+    if (!question) {
+      question = await prepareQuestionForPresentation(
+        currentQuestions[index]
+      );
+
+      preparedQuestions.set(index, question);
+    }
+
+    if (
+      requestToken !== renderRequestToken ||
+      index !== currentQuestionIndex ||
+      sessionFinished
+    ) {
+      return;
+    }
+
+    renderPreparedQuestion(question);
+
+  } catch (error) {
+    console.error("Question preparation failed:", error);
+
+    if (requestToken !== renderRequestToken) return;
+
+    questionArea.replaceChildren();
+
+    questionArea.appendChild(
+      createElement(
+        "p",
+        "warning-msg",
+        `This question could not be prepared: ${error.message}`
+      )
+    );
+
+    questionArea.appendChild(
+      createElement(
+        "p",
+        "",
+        "The question was not displayed because its global rotation could not be confirmed."
+      )
+    );
+
+    const retryButton = createElement(
+      "button",
+      "retry-question",
+      "Retry Reservation"
+    );
+
+    retryButton.type = "button";
+
+    retryButton.addEventListener("click", () => {
+      preparedQuestions.delete(index);
+      preparingQuestionIndex = null;
+      renderCurrentQuestion();
+    });
+
+    questionArea.appendChild(retryButton);
+
+    showMessage(
+      "Question preparation failed. Retry the reservation or finish the session."
+    );
+
+    const finishButton = createElement(
+      "button",
+      "finish-practice",
+      "Finish Session"
+    );
+
+    finishButton.type = "button";
+    finishButton.addEventListener("click", finishSession);
+
+    questionArea.appendChild(finishButton);
+
+  } finally {
+    if (preparingQuestionIndex === index) {
+      preparingQuestionIndex = null;
+    }
+  }
+}
+
+function renderPreparedQuestion(question) {
+  if (!questionArea) return;
+
+  answeringQuestion = false;
+
   const difficulty = Number(question.difficulty) || 1;
   const pointsAvailable = rewardPoints[difficulty] ?? 2;
 
@@ -1061,26 +1348,18 @@ function renderCurrentQuestion() {
     createElement(
       "p",
       "hint",
-      `Algorithm Collapse · Variant ${question.algorithmCollapse.sequence}`
+      `Algorithm Collapse · Cycle ${question.algorithmCollapse.cycle} · Variant ${question.algorithmCollapse.sequence}`
     )
   );
 
   questionArea.appendChild(header);
 
   questionArea.appendChild(
-    createElement(
-      "p",
-      "question-eyebrow",
-      "YOUR NEXT CHALLENGE"
-    )
+    createElement("p", "question-eyebrow", "YOUR NEXT CHALLENGE")
   );
 
   questionArea.appendChild(
-    createElement(
-      "h2",
-      "question-text",
-      question.question
-    )
+    createElement("h2", "question-text", question.question)
   );
 
   if (question.image && question.id) {
@@ -1166,11 +1445,7 @@ function renderCurrentQuestion() {
 
   questionArea.appendChild(optionsContainer);
 
-  const feedback = createElement(
-    "div",
-    "answer-feedback"
-  );
-
+  const feedback = createElement("div", "answer-feedback");
   feedback.id = "answer-feedback";
   feedback.setAttribute("aria-live", "polite");
 
@@ -1326,9 +1601,14 @@ function getIncorrectRemark() {
 function checkAnswer(selectedIndex) {
   if (answeringQuestion || sessionFinished) return;
 
-  const question = currentQuestions[currentQuestionIndex];
+  const question = preparedQuestions.get(currentQuestionIndex);
 
-  if (!question) return;
+  if (
+    !question ||
+    question.algorithmCollapse?.enabled !== true
+  ) {
+    return;
+  }
 
   answeringQuestion = true;
 
@@ -1634,9 +1914,6 @@ async function savePerformanceStats(user) {
 
 /* -------------------------------------------------------
    SAVE PROGRESS TO FIREBASE
-
-   Official level and stage are preserved.
-   XP only changes eligibility and progress percentage.
 ------------------------------------------------------- */
 
 async function saveProgressToFirebase() {
@@ -1674,17 +1951,8 @@ async function saveProgressToFirebase() {
           (Number(data.xp) || 0) + sessionXP
         );
 
-        /*
-         * Read the official level and stage from Firebase.
-         * Do not calculate a new official level from XP.
-         */
-        const officialLevel = String(
-          data.level || "Basic"
-        );
-
-        const officialStage = String(
-          data.stage || "Standard"
-        );
+        const officialLevel = String(data.level || "Basic");
+        const officialStage = String(data.stage || "Standard");
 
         const progression = calculateProgression(
           newXP,
@@ -1713,10 +1981,7 @@ async function saveProgressToFirebase() {
         let updatedDailyStreak;
 
         if (previousPracticeDate === today) {
-          updatedDailyStreak = Math.max(
-            1,
-            previousDailyStreak
-          );
+          updatedDailyStreak = Math.max(1, previousDailyStreak);
         } else if (previousPracticeDate === yesterday) {
           updatedDailyStreak = previousDailyStreak + 1;
         } else {
@@ -1728,11 +1993,9 @@ async function saveProgressToFirebase() {
 
           xp: newXP,
 
-          // Preserve official progression.
           level: officialLevel,
           stage: officialStage,
 
-          // These fields describe eligibility, not promotion.
           nextLevelXP: progression.nextLevelXP,
           xpToNextLevel: progression.xpToNextLevel,
           levelProgress: progression.levelProgress,
@@ -1782,10 +2045,6 @@ async function saveProgressToFirebase() {
 
     updateStreakDisplay();
 
-    /*
-     * Recalculate the display values using the saved official
-     * level and stage. This does not promote the student.
-     */
     const savedProgression = calculateProgression(
       savedProgress.xp,
       savedProgress.level,
@@ -1798,7 +2057,6 @@ async function saveProgressToFirebase() {
       performanceSaved = await savePerformanceStats(user);
     } catch (error) {
       performanceSaved = false;
-
       console.error(
         "Subject/topic performance statistics could not be saved:",
         error
@@ -1834,9 +2092,7 @@ async function saveProgressToFirebase() {
               question.selectedAnswerIndex
             ),
 
-            correctAnswerIndex: Number(
-              question.answerIndex
-            ),
+            correctAnswerIndex: Number(question.answerIndex),
 
             correctAnswer: String(
               question.options?.[question.answerIndex] || ""
@@ -1910,25 +2166,11 @@ function appendResultStat(container, label, value) {
 }
 
 function getResultHeadline(accuracy, answered) {
-  if (!answered) {
-    return "Session ended.";
-  }
-
-  if (accuracy >= 90) {
-    return "Exceptional performance.";
-  }
-
-  if (accuracy >= 80) {
-    return "Outstanding session.";
-  }
-
-  if (accuracy >= 65) {
-    return "Strong progress.";
-  }
-
-  if (accuracy >= 50) {
-    return "A good foundation to build on.";
-  }
+  if (!answered) return "Session ended.";
+  if (accuracy >= 90) return "Exceptional performance.";
+  if (accuracy >= 80) return "Outstanding session.";
+  if (accuracy >= 65) return "Strong progress.";
+  if (accuracy >= 50) return "A good foundation to build on.";
 
   return "A useful session for identifying what to improve.";
 }
@@ -1938,6 +2180,7 @@ async function finishSession() {
 
   sessionFinished = true;
   savingSession = true;
+  renderRequestToken++;
 
   const accuracy = questionsAnswered
     ? Math.round((correctAnswers / questionsAnswered) * 100)
@@ -2019,7 +2262,7 @@ async function finishSession() {
     const resultRows = [
       ["Questions answered", questionsAnswered],
       ["Questions in set", currentQuestions.length],
-      ["Algorithm Collapse variants", currentQuestions.length],
+      ["Algorithm Collapse variants", preparedQuestions.size],
       ["Correct answers", correctAnswers],
       ["Incorrect answers", questionsAnswered - correctAnswers],
       ["Accuracy", `${accuracy}%`],
@@ -2087,7 +2330,6 @@ async function finishSession() {
           );
 
           advancementLink.href = "exam.html?mode=advancement";
-
           advancementLink.style.display = "inline-block";
           advancementLink.style.marginTop = "10px";
 
