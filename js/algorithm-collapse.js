@@ -1,8 +1,8 @@
 
-/* Hysteria's Cure — Algorithm Collapse v0.3
- * Randomised variant generation with source/answer integrity checks.
- * This module does not prove academic correctness or semantic equivalence.
- * Original records are never modified; returned variants are immutable.
+/* Hysteria's Cure — Algorithm Collapse v0.4
+ * Supports externally reserved global option permutations.
+ * Original records are never modified.
+ * Returned variants are immutable.
  */
 
 const LABELS = ["A", "B", "C", "D"];
@@ -10,14 +10,15 @@ const OPTION_COUNT = 4;
 
 function stableHash(value) {
   let hash = 2166136261;
+
   for (const char of String(value)) {
     hash ^= char.charCodeAt(0);
     hash = Math.imul(hash, 16777619);
   }
+
   return hash >>> 0;
 }
 
-/* Unbiased secure random integer generation. */
 function secureRandomInt(max) {
   if (!Number.isInteger(max) || max < 1) {
     throw new Error("Invalid random range.");
@@ -41,7 +42,6 @@ function secureRandomInt(max) {
   return values[0] % max;
 }
 
-/* Generate a unique ID using Web Crypto. */
 function createVariantId() {
   if (
     !globalThis.crypto ||
@@ -79,6 +79,7 @@ function findDuplicateOptions(options) {
 
   options.forEach((option, index) => {
     const normalized = normalizeComparableText(option);
+
     if (!normalized) return;
 
     if (seen.has(normalized)) {
@@ -94,11 +95,25 @@ function findDuplicateOptions(options) {
   return duplicates;
 }
 
+function isValidOptionOrder(order) {
+  return (
+    Array.isArray(order) &&
+    order.length === OPTION_COUNT &&
+    order.every(Number.isInteger) &&
+    [...order].sort((a, b) => a - b)
+      .every((value, index) => value === index)
+  );
+}
+
 export function validateOriginalQuestion(question) {
   const errors = [];
   const warnings = [];
 
-  if (!question || typeof question !== "object" || Array.isArray(question)) {
+  if (
+    !question ||
+    typeof question !== "object" ||
+    Array.isArray(question)
+  ) {
     return {
       valid: false,
       errors: ["Question record must be an object."],
@@ -171,19 +186,36 @@ export function validateOriginalQuestion(question) {
 }
 
 /*
- * Shuffle all four options independently.
- * The answer index is recalculated from the shuffled source order.
+ * Applies an exact option order.
+ *
+ * order[0] = source option displayed first.
+ * order[1] = source option displayed second.
+ * And so on.
+ *
+ * If no order is supplied, the legacy random shuffle remains
+ * available for other callers. The practice engine always
+ * supplies a Firebase-reserved order.
  */
-function rotateOptions(options, answerIndex) {
-  const order = [0, 1, 2, 3];
+function rotateOptions(options, answerIndex, requestedOrder = null) {
+  let order;
 
-  for (let i = order.length - 1; i > 0; i--) {
-    const j = secureRandomInt(i + 1);
+  if (requestedOrder !== null) {
+    if (!isValidOptionOrder(requestedOrder)) {
+      throw new Error(
+        "The reserved option order is not a valid four-option permutation."
+      );
+    }
 
-    [order[i], order[j]] = [
-      order[j],
-      order[i]
-    ];
+    order = [...requestedOrder];
+
+  } else {
+    order = [0, 1, 2, 3];
+
+    for (let i = order.length - 1; i > 0; i--) {
+      const j = secureRandomInt(i + 1);
+
+      [order[i], order[j]] = [order[j], order[i]];
+    }
   }
 
   return {
@@ -242,7 +274,11 @@ function sameMultiset(left, right) {
 }
 
 function deepFreeze(value) {
-  if (!value || typeof value !== "object" || Object.isFrozen(value)) {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Object.isFrozen(value)
+  ) {
     return value;
   }
 
@@ -262,7 +298,11 @@ export function validateCollapseVariant(
   const errors = [];
   const warnings = [];
 
-  if (!variant || typeof variant !== "object" || Array.isArray(variant)) {
+  if (
+    !variant ||
+    typeof variant !== "object" ||
+    Array.isArray(variant)
+  ) {
     return {
       valid: false,
       errors: ["Variant must be an object."],
@@ -342,9 +382,8 @@ export function validateCollapseVariant(
     ? variant.transformation
     : [];
 
-  const distractorsMutated = transformations.includes(
-    "distractor_mutation"
-  );
+  const distractorsMutated =
+    transformations.includes("distractor_mutation");
 
   let optionsConsistent = false;
   const declaredOrder = variant.sourceOptionOrder;
@@ -359,37 +398,26 @@ export function validateCollapseVariant(
       errors.push("Options changed without declaring distractor mutation.");
     }
 
-    if (!Array.isArray(declaredOrder)) {
-      errors.push("Source option order metadata is missing.");
+    if (!isValidOptionOrder(declaredOrder)) {
+      errors.push("Source option order is not a valid four-option permutation.");
     } else {
-      const isPermutation =
-        declaredOrder.length === OPTION_COUNT &&
-        [...declaredOrder]
-          .sort((a, b) => a - b)
-          .every((value, index) => value === index);
+      const reconstructed = declaredOrder.map(
+        index => source.options[index]
+      );
 
-      if (!isPermutation) {
+      if (!sameMultiset(reconstructed, variant.options)) {
         errors.push(
-          "Source option order is not a valid four-option permutation."
+          "Source option order does not match the displayed options."
         );
-      } else {
-        const reconstructed = declaredOrder.map(
-          index => source.options[index]
+      }
+
+      if (declaredOrder[variant.answerIndex] !== source.answerIndex) {
+        errors.push(
+          "Answer index does not point to the original correct option."
         );
-
-        if (!sameMultiset(reconstructed, variant.options)) {
-          errors.push(
-            "Source option order does not match the displayed options."
-          );
-        }
-
-        if (declaredOrder[variant.answerIndex] !== source.answerIndex) {
-          errors.push(
-            "Answer index does not point to the original correct option."
-          );
-        }
       }
     }
+
   } else {
     const mappingValid =
       Array.isArray(declaredOrder) &&
@@ -402,7 +430,7 @@ export function validateCollapseVariant(
 
     if (!mappingValid) {
       errors.push(
-        "Mutated options require sourceOptionOrder metadata using source indexes or -1 for generated distractors."
+        "Mutated options require sourceOptionOrder metadata."
       );
     } else {
       let mappingErrors = 0;
@@ -411,7 +439,9 @@ export function validateCollapseVariant(
         index => index >= 0
       );
 
-      if (new Set(usedSourceIndexes).size !== usedSourceIndexes.length) {
+      if (
+        new Set(usedSourceIndexes).size !== usedSourceIndexes.length
+      ) {
         errors.push("A source option is mapped more than once.");
         mappingErrors++;
       }
@@ -457,7 +487,7 @@ export function validateCollapseVariant(
         mappingErrors++;
       }
 
-      optionsConsistent = mappingValid && mappingErrors === 0;
+      optionsConsistent = mappingErrors === 0;
     }
   }
 
@@ -494,7 +524,7 @@ export function validateCollapseVariant(
   }
 
   warnings.push(
-    "Academic correctness and semantic equivalence require separate review; this validator cannot prove either."
+    "Academic correctness and semantic equivalence require separate review."
   );
 
   return {
@@ -586,6 +616,15 @@ export function createCollapseVariant(
 
   if (!config || typeof config !== "object" || Array.isArray(config)) {
     throw new Error("Variant configuration must be an object.");
+  }
+
+  if (
+    config.optionOrder !== undefined &&
+    !isValidOptionOrder(config.optionOrder)
+  ) {
+    throw new Error(
+      "config.optionOrder must contain each source option index exactly once."
+    );
   }
 
   const sourceValidation = validateOriginalQuestion(question);
@@ -681,7 +720,8 @@ export function createCollapseVariant(
       );
     }
 
-    const normalizedCandidate = normalizeComparableText(candidate.text);
+    const normalizedCandidate =
+      normalizeComparableText(candidate.text);
 
     if (
       original.options.some(
@@ -719,7 +759,8 @@ export function createCollapseVariant(
 
   const rotated = rotateOptions(
     workingOptions,
-    original.answerIndex
+    original.answerIndex,
+    config.optionOrder ?? null
   );
 
   const mappedOrder = rotated.sourceOptionOrder.map(
@@ -738,16 +779,16 @@ export function createCollapseVariant(
     transformations.push("distractor_mutation");
   }
 
-  const variantId = createVariantId();
-
   const variant = {
-    id: variantId,
+    id: createVariantId(),
     originalQuestionId: String(questionId),
     sequence,
     originalSnapshot: original,
+
     question: rewriteTransformation
       ? questionText
       : FRAMES[versionSeed % FRAMES.length](questionText),
+
     options: rotated.options,
     answerIndex: rotated.answerIndex,
     explanation: original.explanation,
