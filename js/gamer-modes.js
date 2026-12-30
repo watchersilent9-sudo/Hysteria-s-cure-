@@ -3,11 +3,23 @@
  * Hysteria's Cure — Gamer Modes
  * Quick Duel: student versus simulated bot.
  * Survival and Ranked Challenge remain separate future modes.
+ *
+ * Algorithm Collapse v0.4 integration:
+ * - Receives original questions.
+ * - Reserves a global permutation before each round.
+ * - Never independently shuffles Quick Duel options.
  */
 
 import { auth, database } from "./firebase-client.js";
-import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.0.0/firebase-auth.js";
-import { get, ref } from "https://www.gstatic.com/firebasejs/13.0.0/firebase-database.js";
+
+import {
+  onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/13.0.0/firebase-auth.js";
+
+import {
+  get,
+  ref
+} from "https://www.gstatic.com/firebasejs/13.0.0/firebase-database.js";
 
 const $ = id => document.getElementById(id);
 
@@ -48,6 +60,9 @@ const ROUND_DURATION = 5000;
 
 let duelQuestions = [];
 let duelIndex = 0;
+
+let prepareQuestionCallback = null;
+let roundPreparationToken = 0;
 
 let playerScore = 0;
 let botScore = 0;
@@ -92,7 +107,8 @@ function updateModeDescription() {
   if (!modeSelect || !modeDescription) return;
 
   modeDescription.textContent =
-    MODE_DESCRIPTIONS[modeSelect.value] || MODE_DESCRIPTIONS.practice;
+    MODE_DESCRIPTIONS[modeSelect.value] ||
+    MODE_DESCRIPTIONS.practice;
 }
 
 function setFaction(faction) {
@@ -255,7 +271,7 @@ function hideDuel() {
    QUICK DUEL INITIALIZATION
 --------------------------------- */
 
-function startQuickDuel(questions) {
+function startQuickDuel(questions, prepareQuestion) {
   if (currentFaction !== "gamers") {
     alert("Quick Duel is available only to Gamer accounts.");
     return;
@@ -266,24 +282,41 @@ function startQuickDuel(questions) {
     return;
   }
 
+  if (typeof prepareQuestion !== "function") {
+    alert(
+      "Quick Duel could not connect to the global rotation system. " +
+      "Please reload the practice page."
+    );
+
+    return;
+  }
+
   const validQuestions = questions.filter(question =>
     question &&
     typeof question.question === "string" &&
     Array.isArray(question.options) &&
-    question.options.length >= 2 &&
+    question.options.length === 4 &&
     Number.isInteger(question.answerIndex) &&
     question.answerIndex >= 0 &&
-    question.answerIndex < question.options.length
+    question.answerIndex < 4 &&
+    String(question.id ?? "").trim()
   );
 
   if (validQuestions.length === 0) {
-    alert("The selected questions are not valid for this duel.");
+    alert(
+      "The selected questions are not valid for Quick Duel. " +
+      "Four options and a valid question ID are required."
+    );
+
     return;
   }
 
   clearDuelTimers();
 
+  roundPreparationToken++;
+
   duelQuestions = validQuestions;
+  prepareQuestionCallback = prepareQuestion;
 
   duelIndex = 0;
 
@@ -321,7 +354,7 @@ function startQuickDuel(questions) {
    ROUND MANAGEMENT
 --------------------------------- */
 
-function startRound() {
+async function startRound() {
   clearDuelTimers();
 
   if (!duelRunning) return;
@@ -331,7 +364,8 @@ function startRound() {
     return;
   }
 
-  const question = duelQuestions[duelIndex];
+  const token = ++roundPreparationToken;
+  const originalQuestion = duelQuestions[duelIndex];
 
   playerAnswered = false;
   botAnswered = false;
@@ -355,54 +389,134 @@ function startRound() {
   }
 
   if (duelQuestion) {
-    duelQuestion.textContent = question.question;
+    duelQuestion.textContent = "Preparing question...";
   }
 
   if (duelFeedback) {
-    duelFeedback.textContent = "";
+    duelFeedback.textContent =
+      "Reserving a globally unused answer arrangement...";
+  }
+
+  if (duelOptions) {
+    duelOptions.replaceChildren();
   }
 
   if (duelNext) {
     duelNext.hidden = true;
   }
 
-  if (duelOptions) {
-    duelOptions.replaceChildren();
+  try {
+    const question = await prepareQuestionCallback(
+      originalQuestion
+    );
 
-    question.options.forEach((option, index) => {
-      const button = document.createElement("button");
+    if (
+      !duelRunning ||
+      token !== roundPreparationToken
+    ) {
+      return;
+    }
 
-      button.type = "button";
-      button.className = "duel-option";
+    if (
+      !question ||
+      question.algorithmCollapse?.enabled !== true ||
+      !Array.isArray(question.options) ||
+      question.options.length !== 4 ||
+      !Number.isInteger(question.answerIndex) ||
+      question.answerIndex < 0 ||
+      question.answerIndex > 3
+    ) {
+      throw new Error(
+        "The prepared question failed Algorithm Collapse validation."
+      );
+    }
 
-      button.textContent =
-        `${String.fromCharCode(65 + index)}. ${option}`;
+    /*
+     * Replace the original record with its prepared version.
+     * It remains fixed for the entire round.
+     */
+    duelQuestions[duelIndex] = question;
 
-      button.addEventListener("click", () => {
-        submitPlayerAnswer(index);
+    if (duelQuestion) {
+      duelQuestion.textContent = question.question;
+    }
+
+    if (duelFeedback) {
+      duelFeedback.textContent =
+        `Cycle ${question.algorithmCollapse.cycle} · ` +
+        `Variant ${question.algorithmCollapse.sequence}`;
+    }
+
+    if (duelOptions) {
+      duelOptions.replaceChildren();
+
+      question.options.forEach((option, index) => {
+        const button = document.createElement("button");
+
+        button.type = "button";
+        button.className = "duel-option";
+
+        button.textContent =
+          `${String.fromCharCode(65 + index)}. ${option}`;
+
+        button.addEventListener("click", () => {
+          submitPlayerAnswer(index);
+        });
+
+        duelOptions.appendChild(button);
       });
+    }
 
-      duelOptions.appendChild(button);
-    });
-  }
+    roundDeadline = Date.now() + ROUND_DURATION;
 
-  roundDeadline = Date.now() + ROUND_DURATION;
-
-  updateTimer();
-
-  roundTimer = setInterval(() => {
     updateTimer();
 
-    if (Date.now() >= roundDeadline) {
-      handleTimeout();
+    roundTimer = setInterval(() => {
+      updateTimer();
+
+      if (Date.now() >= roundDeadline) {
+        handleTimeout();
+      }
+    }, 100);
+
+    const botDelay = 1000 + Math.random() * 3000;
+
+    botTimer = setTimeout(() => {
+      submitBotAnswer(question);
+    }, botDelay);
+
+  } catch (error) {
+    console.error("Quick Duel question preparation failed:", error);
+
+    if (
+      !duelRunning ||
+      token !== roundPreparationToken
+    ) {
+      return;
     }
-  }, 100);
 
-  const botDelay = 1000 + Math.random() * 3000;
+    clearDuelTimers();
 
-  botTimer = setTimeout(() => {
-    submitBotAnswer(question);
-  }, botDelay);
+    duelRunning = false;
+    roundEnded = true;
+
+    if (duelQuestion) {
+      duelQuestion.textContent = "Question preparation failed";
+    }
+
+    if (duelOptions) {
+      duelOptions.replaceChildren();
+    }
+
+    if (duelFeedback) {
+      duelFeedback.textContent =
+        `The round was stopped because the global arrangement could not be reserved: ${error.message}`;
+    }
+
+    if (duelExit) {
+      duelExit.textContent = "Return to Practice";
+    }
+  }
 }
 
 function updateTimer() {
@@ -656,10 +770,13 @@ function finishDuel() {
 function exitDuel() {
   clearDuelTimers();
 
+  roundPreparationToken++;
+
   duelRunning = false;
   roundEnded = true;
 
   duelQuestions = [];
+  prepareQuestionCallback = null;
   duelIndex = 0;
 
   playerScore = 0;
@@ -701,7 +818,8 @@ window.addEventListener("hc:questions-loaded", event => {
   const {
     questions,
     faction,
-    mode
+    mode,
+    prepareQuestion
   } = event.detail || {};
 
   if (faction) {
@@ -715,5 +833,5 @@ window.addEventListener("hc:questions-loaded", event => {
     return;
   }
 
-  startQuickDuel(questions);
+  startQuickDuel(questions, prepareQuestion);
 });
