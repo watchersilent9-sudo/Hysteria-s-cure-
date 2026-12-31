@@ -1,5 +1,7 @@
 
-/* Hysteria's Cure — Algorithm Collapse v0.4
+/*
+ * Hysteria's Cure — Algorithm Collapse v0.4
+ *
  * Supports externally reserved global option permutations.
  * Original records are never modified.
  * Returned variants are immutable.
@@ -7,6 +9,10 @@
 
 const LABELS = ["A", "B", "C", "D"];
 const OPTION_COUNT = 4;
+
+/* -------------------------------------------------------
+   RANDOMISATION AND IDENTIFIERS
+------------------------------------------------------- */
 
 function stableHash(value) {
   let hash = 2166136261;
@@ -58,6 +64,10 @@ function createVariantId() {
     .join("");
 }
 
+/* -------------------------------------------------------
+   TEXT UTILITIES
+------------------------------------------------------- */
+
 function normalizeComparableText(value) {
   return String(value ?? "")
     .normalize("NFKC")
@@ -95,15 +105,37 @@ function findDuplicateOptions(options) {
   return duplicates;
 }
 
+/* -------------------------------------------------------
+   OPTION ORDER VALIDATION
+------------------------------------------------------- */
+
+/*
+ * A valid order must contain each source index exactly once.
+ *
+ * Example:
+ * [2, 0, 3, 1]
+ *
+ * Display order:
+ * A = original C
+ * B = original A
+ * C = original D
+ * D = original B
+ */
+
 function isValidOptionOrder(order) {
   return (
     Array.isArray(order) &&
     order.length === OPTION_COUNT &&
     order.every(Number.isInteger) &&
-    [...order].sort((a, b) => a - b)
+    [...order]
+      .sort((a, b) => a - b)
       .every((value, index) => value === index)
   );
 }
+
+/* -------------------------------------------------------
+   ORIGINAL QUESTION VALIDATION
+------------------------------------------------------- */
 
 export function validateOriginalQuestion(question) {
   const errors = [];
@@ -154,7 +186,9 @@ export function validateOriginalQuestion(question) {
     question.answerIndex < 0 ||
     question.answerIndex >= OPTION_COUNT
   ) {
-    errors.push("Correct-answer index must be an integer from 0 to 3.");
+    errors.push(
+      "Correct-answer index must be an integer from 0 to 3."
+    );
   }
 
   if (
@@ -185,18 +219,29 @@ export function validateOriginalQuestion(question) {
   };
 }
 
+/* -------------------------------------------------------
+   OPTION ROTATION
+------------------------------------------------------- */
+
 /*
  * Applies an exact option order.
  *
  * order[0] = source option displayed first.
  * order[1] = source option displayed second.
- * And so on.
+ * order[2] = source option displayed third.
+ * order[3] = source option displayed fourth.
  *
- * If no order is supplied, the legacy random shuffle remains
- * available for other callers. The practice engine always
- * supplies a Firebase-reserved order.
+ * The practice engine should supply its Firebase-reserved
+ * option order.
+ *
+ * If no order is supplied, secure local randomisation is used.
  */
-function rotateOptions(options, answerIndex, requestedOrder = null) {
+
+function rotateOptions(
+  options,
+  answerIndex,
+  requestedOrder = null
+) {
   let order;
 
   if (requestedOrder !== null) {
@@ -207,14 +252,16 @@ function rotateOptions(options, answerIndex, requestedOrder = null) {
     }
 
     order = [...requestedOrder];
-
   } else {
     order = [0, 1, 2, 3];
 
     for (let i = order.length - 1; i > 0; i--) {
       const j = secureRandomInt(i + 1);
 
-      [order[i], order[j]] = [order[j], order[i]];
+      [order[i], order[j]] = [
+        order[j],
+        order[i]
+      ];
     }
   }
 
@@ -224,6 +271,10 @@ function rotateOptions(options, answerIndex, requestedOrder = null) {
     sourceOptionOrder: order
   };
 }
+
+/* -------------------------------------------------------
+   ORIGINAL QUESTION SNAPSHOT
+------------------------------------------------------- */
 
 function snapshotOriginal(question) {
   return {
@@ -241,6 +292,10 @@ function snapshotOriginal(question) {
   };
 }
 
+/* -------------------------------------------------------
+   INTEGRITY UTILITIES
+------------------------------------------------------- */
+
 function sameMultiset(left, right) {
   if (
     !Array.isArray(left) ||
@@ -254,7 +309,11 @@ function sameMultiset(left, right) {
 
   for (const value of left) {
     const key = normalizeComparableText(value);
-    counts.set(key, (counts.get(key) || 0) + 1);
+
+    counts.set(
+      key,
+      (counts.get(key) || 0) + 1
+    );
   }
 
   for (const value of right) {
@@ -291,6 +350,10 @@ function deepFreeze(value) {
   return value;
 }
 
+/* -------------------------------------------------------
+   VARIANT VALIDATION
+------------------------------------------------------- */
+
 export function validateCollapseVariant(
   variant,
   originalQuestion = null
@@ -311,7 +374,9 @@ export function validateCollapseVariant(
     };
   }
 
-  const source = originalQuestion || variant.originalSnapshot;
+  const source =
+    originalQuestion || variant.originalSnapshot;
+
   const sourceCheck = validateOriginalQuestion(source);
 
   if (!sourceCheck.valid) {
@@ -331,7 +396,10 @@ export function validateCollapseVariant(
     errors.push("Original question ID is missing.");
   }
 
-  if (!Number.isInteger(variant.sequence) || variant.sequence < 1) {
+  if (
+    !Number.isInteger(variant.sequence) ||
+    variant.sequence < 1
+  ) {
     errors.push("Variant sequence must be a positive integer.");
   }
 
@@ -365,8 +433,11 @@ export function validateCollapseVariant(
     );
   }
 
-  const sourceAnswer = source?.options?.[source?.answerIndex];
-  const variantAnswer = variant?.options?.[variant?.answerIndex];
+  const sourceAnswer =
+    source?.options?.[source?.answerIndex];
+
+  const variantAnswer =
+    variant?.options?.[variant?.answerIndex];
 
   const answerPreserved =
     typeof sourceAnswer === "string" &&
@@ -375,7 +446,9 @@ export function validateCollapseVariant(
       normalizeComparableText(variantAnswer);
 
   if (!answerPreserved) {
-    errors.push("The original correct-answer content was not preserved.");
+    errors.push(
+      "The original correct-answer content was not preserved."
+    );
   }
 
   const transformations = Array.isArray(variant.transformation)
@@ -395,11 +468,15 @@ export function validateCollapseVariant(
     );
 
     if (!optionsConsistent) {
-      errors.push("Options changed without declaring distractor mutation.");
+      errors.push(
+        "Options changed without declaring distractor mutation."
+      );
     }
 
     if (!isValidOptionOrder(declaredOrder)) {
-      errors.push("Source option order is not a valid four-option permutation.");
+      errors.push(
+        "Source option order is not a valid four-option permutation."
+      );
     } else {
       const reconstructed = declaredOrder.map(
         index => source.options[index]
@@ -411,13 +488,14 @@ export function validateCollapseVariant(
         );
       }
 
-      if (declaredOrder[variant.answerIndex] !== source.answerIndex) {
+      if (
+        declaredOrder[variant.answerIndex] !== source.answerIndex
+      ) {
         errors.push(
           "Answer index does not point to the original correct option."
         );
       }
     }
-
   } else {
     const mappingValid =
       Array.isArray(declaredOrder) &&
@@ -425,7 +503,10 @@ export function validateCollapseVariant(
       declaredOrder.every(
         index =>
           Number.isInteger(index) &&
-          (index === -1 || (index >= 0 && index < OPTION_COUNT))
+          (
+            index === -1 ||
+            (index >= 0 && index < OPTION_COUNT)
+          )
       );
 
     if (!mappingValid) {
@@ -440,16 +521,23 @@ export function validateCollapseVariant(
       );
 
       if (
-        new Set(usedSourceIndexes).size !== usedSourceIndexes.length
+        new Set(usedSourceIndexes).size !==
+        usedSourceIndexes.length
       ) {
-        errors.push("A source option is mapped more than once.");
+        errors.push(
+          "A source option is mapped more than once."
+        );
+
         mappingErrors++;
       }
 
-      if (declaredOrder[variant.answerIndex] !== source.answerIndex) {
+      if (
+        declaredOrder[variant.answerIndex] !== source.answerIndex
+      ) {
         errors.push(
           "The correct answer mapping does not point to the original correct option."
         );
+
         mappingErrors++;
       }
 
@@ -457,11 +545,14 @@ export function validateCollapseVariant(
         if (
           declaredOrder[i] >= 0 &&
           normalizeComparableText(variant.options[i]) !==
-            normalizeComparableText(source.options[declaredOrder[i]])
+            normalizeComparableText(
+              source.options[declaredOrder[i]]
+            )
         ) {
           errors.push(
             `Variant option ${LABELS[i]} does not match its declared source option.`
           );
+
           mappingErrors++;
         }
 
@@ -476,6 +567,7 @@ export function validateCollapseVariant(
           errors.push(
             `Generated distractor ${LABELS[i]} duplicates an original option.`
           );
+
           mappingErrors++;
         }
       }
@@ -484,6 +576,7 @@ export function validateCollapseVariant(
         errors.push(
           "Distractor mutation was declared but no generated distractor is mapped."
         );
+
         mappingErrors++;
       }
 
@@ -531,19 +624,26 @@ export function validateCollapseVariant(
     valid: errors.length === 0,
     errors,
     warnings,
+
     checks: {
       sourceRecordValid: sourceCheck.valid,
       answerContentPreserved: answerPreserved,
       optionsConsistent,
       explanationPreserved,
+
       uniqueOptions:
         Array.isArray(variant.options) &&
         findDuplicateOptions(variant.options).length === 0,
+
       structuralEquivalenceIndependentlyVerified: false,
       academicAccuracyIndependentlyVerified: false
     }
   };
 }
+
+/* -------------------------------------------------------
+   QUESTION PRESENTATION
+------------------------------------------------------- */
 
 const FRAMES = [
   question =>
@@ -556,26 +656,38 @@ const FRAMES = [
     `Choose the most accurate answer to the question below: ${question}`
 ];
 
-export function getNextVariantSequence(existingVariants, questionId) {
+/* -------------------------------------------------------
+   VARIANT SEQUENCE UTILITIES
+------------------------------------------------------- */
+
+export function getNextVariantSequence(
+  existingVariants,
+  questionId
+) {
   if (!Array.isArray(existingVariants)) return 1;
 
   const matching = existingVariants.filter(
     variant =>
       variant &&
-      String(variant.originalQuestionId ?? "") === String(questionId ?? "") &&
+      String(variant.originalQuestionId ?? "") ===
+        String(questionId ?? "") &&
       Number.isInteger(variant.sequence) &&
       variant.sequence > 0
   );
 
   return (
     matching.reduce(
-      (highest, variant) => Math.max(highest, variant.sequence),
+      (highest, variant) =>
+        Math.max(highest, variant.sequence),
       0
     ) + 1
   );
 }
 
-export function getAnswerPositionUsage(existingVariants, questionId) {
+export function getAnswerPositionUsage(
+  existingVariants,
+  questionId
+) {
   const counts = [0, 0, 0, 0];
 
   if (!Array.isArray(existingVariants)) return counts;
@@ -583,7 +695,8 @@ export function getAnswerPositionUsage(existingVariants, questionId) {
   for (const variant of existingVariants) {
     if (
       !variant ||
-      String(variant.originalQuestionId ?? "") !== String(questionId ?? "")
+      String(variant.originalQuestionId ?? "") !==
+        String(questionId ?? "")
     ) {
       continue;
     }
@@ -600,6 +713,10 @@ export function getAnswerPositionUsage(existingVariants, questionId) {
   return counts;
 }
 
+/* -------------------------------------------------------
+   CREATE COLLAPSE VARIANT
+------------------------------------------------------- */
+
 export function createCollapseVariant(
   questionId,
   question,
@@ -607,15 +724,25 @@ export function createCollapseVariant(
   config = {}
 ) {
   if (!isNonEmptyString(String(questionId ?? ""))) {
-    throw new Error("A valid original question ID is required.");
+    throw new Error(
+      "A valid original question ID is required."
+    );
   }
 
   if (!Number.isInteger(sequence) || sequence < 1) {
-    throw new Error("Variant sequence must be a positive integer.");
+    throw new Error(
+      "Variant sequence must be a positive integer."
+    );
   }
 
-  if (!config || typeof config !== "object" || Array.isArray(config)) {
-    throw new Error("Variant configuration must be an object.");
+  if (
+    !config ||
+    typeof config !== "object" ||
+    Array.isArray(config)
+  ) {
+    throw new Error(
+      "Variant configuration must be an object."
+    );
   }
 
   if (
@@ -627,7 +754,8 @@ export function createCollapseVariant(
     );
   }
 
-  const sourceValidation = validateOriginalQuestion(question);
+  const sourceValidation =
+    validateOriginalQuestion(question);
 
   if (!sourceValidation.valid) {
     throw new Error(
@@ -645,11 +773,14 @@ export function createCollapseVariant(
   let questionText = original.question;
   let rewriteTransformation = null;
 
+  /* Question rewriting */
+
   if (config.rewriteType !== undefined) {
     if (
-      !["structural_collapse", "context_collapse"].includes(
-        config.rewriteType
-      )
+      ![
+        "structural_collapse",
+        "context_collapse"
+      ].includes(config.rewriteType)
     ) {
       throw new Error(
         "rewriteType must be structural_collapse or context_collapse."
@@ -675,17 +806,23 @@ export function createCollapseVariant(
     rewriteTransformation = config.rewriteType;
   }
 
+  /* Distractor preparation */
+
   const workingOptions = [...original.options];
   const sourceOrder = [0, 1, 2, 3];
 
   const candidates = config.distractorCandidates ?? [];
 
   if (!Array.isArray(candidates)) {
-    throw new Error("distractorCandidates must be an array.");
+    throw new Error(
+      "distractorCandidates must be an array."
+    );
   }
 
   if (candidates.length > 3) {
-    throw new Error("At most three distractors can be replaced.");
+    throw new Error(
+      "At most three distractors can be replaced."
+    );
   }
 
   const changedSources = new Set();
@@ -726,7 +863,8 @@ export function createCollapseVariant(
     if (
       original.options.some(
         option =>
-          normalizeComparableText(option) === normalizedCandidate
+          normalizeComparableText(option) ===
+          normalizedCandidate
       )
     ) {
       throw new Error(
@@ -738,7 +876,8 @@ export function createCollapseVariant(
       candidates.some(
         other =>
           other !== candidate &&
-          normalizeComparableText(other?.text) === normalizedCandidate
+          normalizeComparableText(other?.text) ===
+            normalizedCandidate
       )
     ) {
       throw new Error(
@@ -747,6 +886,7 @@ export function createCollapseVariant(
     }
 
     changedSources.add(index);
+
     workingOptions[index] = candidate.text.trim();
     sourceOrder[index] = -1;
   }
@@ -757,6 +897,8 @@ export function createCollapseVariant(
     );
   }
 
+  /* Apply the reserved or fallback permutation */
+
   const rotated = rotateOptions(
     workingOptions,
     original.answerIndex,
@@ -766,6 +908,8 @@ export function createCollapseVariant(
   const mappedOrder = rotated.sourceOptionOrder.map(
     index => sourceOrder[index]
   );
+
+  /* Record transformations */
 
   const transformations = ["answer_rotation"];
 
@@ -779,10 +923,14 @@ export function createCollapseVariant(
     transformations.push("distractor_mutation");
   }
 
+  /* Build immutable variant */
+
   const variant = {
     id: createVariantId(),
+
     originalQuestionId: String(questionId),
     sequence,
+
     originalSnapshot: original,
 
     question: rewriteTransformation
@@ -791,21 +939,30 @@ export function createCollapseVariant(
 
     options: rotated.options,
     answerIndex: rotated.answerIndex,
+
     explanation: original.explanation,
     subject: original.subject,
     topic: original.topic,
     difficulty: original.difficulty,
+
     sourceType: original.sourceType,
     sourceDetails: original.sourceDetails,
     syllabusObjective: original.syllabusObjective,
+
     transformation: transformations,
     sourceOptionOrder: mappedOrder,
-    originalAnswer: original.options[original.answerIndex],
+
+    originalAnswer:
+      original.options[original.answerIndex],
+
     validation: null,
     createdAt: new Date().toISOString()
   };
 
-  const validation = validateCollapseVariant(variant, original);
+  const validation = validateCollapseVariant(
+    variant,
+    original
+  );
 
   if (!validation.valid) {
     throw new Error(
@@ -819,6 +976,10 @@ export function createCollapseVariant(
   return deepFreeze(variant);
 }
 
+/* -------------------------------------------------------
+   FORMAT VARIANT FOR COPYING
+------------------------------------------------------- */
+
 export function formatVariantForCopy(variant) {
   const validation = validateCollapseVariant(variant);
 
@@ -831,13 +992,18 @@ export function formatVariantForCopy(variant) {
 
   return [
     variant.question,
+
     ...variant.options.map(
-      (option, index) => `${LABELS[index]}. ${option}`
+      (option, index) =>
+        `${LABELS[index]}. ${option}`
     ),
+
     `Correct answer: ${LABELS[variant.answerIndex]}. ${variant.options[variant.answerIndex]}`,
+
     variant.explanation
       ? `Explanation: ${variant.explanation}`
       : "",
+
     `Variant ID: ${variant.id}`,
     `Original question ID: ${variant.originalQuestionId}`
   ]
