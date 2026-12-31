@@ -47,6 +47,10 @@ const ROTATION_PATH = "algorithmCollapseRotation";
 const ROTATION_VERSION = 1;
 const PERMUTATIONS_PER_CYCLE = 24;
 
+/* -------------------------------------------------------
+   QUESTION IMAGE ACCESS
+------------------------------------------------------- */
+
 async function getPublishedQuestionImage(questionId) {
   if (!questionId || !auth.currentUser) return null;
 
@@ -84,6 +88,10 @@ async function getPublishedQuestionImage(questionId) {
   }
 }
 
+/* -------------------------------------------------------
+   DOM REFERENCES
+------------------------------------------------------- */
+
 const $ = id => document.getElementById(id);
 
 const subjectSearch = $("subject-search");
@@ -100,6 +108,10 @@ const catalogueStatus = $("catalogue-status");
 
 const mainContainer = document.querySelector("main.engine");
 const practiceSetup = $("practice-setup");
+
+/* -------------------------------------------------------
+   REWARDS AND PROGRESSION
+------------------------------------------------------- */
 
 const rewardPoints = {
   1: 2,
@@ -179,6 +191,10 @@ const factionExperience = {
   }
 };
 
+/* -------------------------------------------------------
+   SESSION STATE
+------------------------------------------------------- */
+
 let selectedDifficulty = 1;
 let currentFaction = "independent";
 
@@ -235,6 +251,42 @@ function generatePermutations(values) {
 
 const ALL_PERMUTATIONS = generatePermutations([0, 1, 2, 3]);
 
+/*
+ * Validates the 24-entry permutation history.
+ * Each entry is an integer from 0 to 23.
+ */
+function isValidRotationOrder(order) {
+  return (
+    Array.isArray(order) &&
+    order.length === PERMUTATIONS_PER_CYCLE &&
+    order.every(
+      value =>
+        Number.isInteger(value) &&
+        value >= 0 &&
+        value < PERMUTATIONS_PER_CYCLE
+    ) &&
+    new Set(order).size === PERMUTATIONS_PER_CYCLE
+  );
+}
+
+/*
+ * Validates one four-option arrangement.
+ * Each entry is an integer from 0 to 3.
+ */
+function isValidOptionOrder(order) {
+  return (
+    Array.isArray(order) &&
+    order.length === 4 &&
+    order.every(
+      value =>
+        Number.isInteger(value) &&
+        value >= 0 &&
+        value <= 3
+    ) &&
+    new Set(order).size === 4
+  );
+}
+
 function secureRandomInt(max) {
   if (!Number.isInteger(max) || max < 1) {
     throw new Error("Invalid rotation random range.");
@@ -272,23 +324,13 @@ function createRandomPermutationOrder() {
   return order;
 }
 
-function isValidRotationOrder(order) {
-  return (
-    Array.isArray(order) &&
-    order.length === PERMUTATIONS_PER_CYCLE &&
-    order.every(
-      value =>
-        Number.isInteger(value) &&
-        value >= 0 &&
-        value < PERMUTATIONS_PER_CYCLE
-    ) &&
-    new Set(order).size === PERMUTATIONS_PER_CYCLE
-  );
-}
+/* -------------------------------------------------------
+   FIREBASE ROTATION KEYS AND STATE
+------------------------------------------------------- */
 
 /*
- * Firebase keys cannot contain ".", "#", "$", "[", "]" or "/".
- * Hex encoding avoids collisions caused by replacing characters.
+ * Hex encoding avoids Firebase-forbidden characters and
+ * prevents collisions caused by replacing characters.
  */
 function encodeQuestionRotationKey(questionId) {
   const source = String(questionId ?? "").trim();
@@ -324,12 +366,20 @@ function isValidRotationState(state) {
   );
 }
 
+/* -------------------------------------------------------
+   GLOBAL ROTATION RESERVATION
+------------------------------------------------------- */
+
 /*
- * Atomically reserves one permutation for a question.
+ * Reserves one globally unique arrangement for a question.
  *
- * The random order is generated outside the transaction callback.
- * Firebase may retry transaction callbacks, so randomness must not
- * be regenerated inside that callback.
+ * IMPORTANT:
+ * The allocation is read from transactionResult.snapshot.
+ * This is the snapshot produced by this transaction, not
+ * a later independent database read of lastAllocation.
+ *
+ * The transaction callback may run more than once.
+ * Therefore, random values are generated outside it.
  */
 async function reserveQuestionPermutation(questionId) {
   const user = auth.currentUser;
@@ -342,6 +392,7 @@ async function reserveQuestionPermutation(questionId) {
   }
 
   const key = encodeQuestionRotationKey(questionId);
+
   const rotationRef = ref(
     database,
     `${ROTATION_PATH}/${key}`
@@ -363,8 +414,8 @@ async function reserveQuestionPermutation(questionId) {
 
       } else if (!isValidRotationState(currentData)) {
         /*
-         * Corrupt or outdated state: begin a fresh cycle.
-         * This is visible in the stored record.
+         * Invalid or outdated state:
+         * start a new cycle rather than trusting corrupt data.
          */
         cycle = Math.max(
           1,
@@ -389,6 +440,7 @@ async function reserveQuestionPermutation(questionId) {
 
       const allocationIndex = nextIndex;
       const permutationIndex = order[allocationIndex];
+
       const sequence =
         (cycle - 1) * PERMUTATIONS_PER_CYCLE +
         allocationIndex + 1;
@@ -422,17 +474,48 @@ async function reserveQuestionPermutation(questionId) {
     );
   }
 
+  /*
+   * Use this transaction's committed snapshot.
+   * Do not perform a separate get() for lastAllocation:
+   * another user's transaction could overwrite that field.
+   */
   const state = transactionResult.snapshot.val();
   const allocation = state?.lastAllocation;
 
   if (
     !allocation ||
-    !isValidRotationOrder(allocation.optionOrder) ||
+    !isValidOptionOrder(allocation.optionOrder) ||
     !Number.isInteger(allocation.sequence) ||
-    allocation.sequence < 1
+    allocation.sequence < 1 ||
+    !Number.isInteger(allocation.cycle) ||
+    allocation.cycle < 1 ||
+    !Number.isInteger(allocation.index) ||
+    allocation.index < 0 ||
+    allocation.index >= PERMUTATIONS_PER_CYCLE ||
+    !Number.isInteger(allocation.permutationIndex) ||
+    allocation.permutationIndex < 0 ||
+    allocation.permutationIndex >= PERMUTATIONS_PER_CYCLE
   ) {
     throw new Error(
       "Firebase returned an invalid rotation allocation."
+    );
+  }
+
+  /*
+   * Confirm the stored option arrangement matches the
+   * permutation index recorded by the transaction.
+   */
+  const expectedOrder =
+    ALL_PERMUTATIONS[allocation.permutationIndex];
+
+  if (
+    !expectedOrder ||
+    expectedOrder.some(
+      (value, index) => value !== allocation.optionOrder[index]
+    )
+  ) {
+    throw new Error(
+      "The reserved option arrangement failed integrity validation."
     );
   }
 
@@ -472,6 +555,12 @@ async function prepareQuestionForPresentation(original) {
   }
 
   const allocation = await reserveQuestionPermutation(originalId);
+
+  if (!isValidOptionOrder(allocation.optionOrder)) {
+    throw new Error(
+      "The reserved option arrangement is invalid."
+    );
+  }
 
   const variant = createCollapseVariant(
     originalId,
@@ -1082,11 +1171,6 @@ async function loadQuestions() {
             questions: currentQuestions,
             faction: currentFaction,
             mode: gameMode,
-
-            /*
-             * Quick Duel calls this for each question,
-             * immediately before displaying its round.
-             */
             prepareQuestion: prepareQuestionForPresentation
           }
         })
@@ -1610,6 +1694,14 @@ function checkAnswer(selectedIndex) {
     return;
   }
 
+  if (
+    !Number.isInteger(selectedIndex) ||
+    selectedIndex < 0 ||
+    selectedIndex >= question.options.length
+  ) {
+    return;
+  }
+
   answeringQuestion = true;
 
   const optionButtons =
@@ -1993,6 +2085,11 @@ async function saveProgressToFirebase() {
 
           xp: newXP,
 
+          /*
+           * XP changes eligibility only.
+           * Official level and stage remain unchanged until
+           * the separate Advancement Exam process updates them.
+           */
           level: officialLevel,
           stage: officialStage,
 
