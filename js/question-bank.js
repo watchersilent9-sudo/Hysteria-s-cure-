@@ -1,4 +1,3 @@
-
 /* Hysteria's Cure — Question Bank manager (replacement) */
 import { auth, database } from "./firebase-client.js";
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/13.0.0/firebase-auth.js";
@@ -46,6 +45,15 @@ explainProgress.style.fontSize = "0.92em";
 explainButton.insertAdjacentElement("afterend", explainProgress);
 
 let explanationRunActive = false;
+let pendingQuestionsForExplanationReview = {};
+let stopPendingExplanationReview = null;
+
+const explanationReviewPanel = document.createElement("section");
+explanationReviewPanel.id = "hai-explanation-review";
+explanationReviewPanel.style.cssText = "margin:18px 0;padding:16px;border:1px solid var(--qb-line);border-radius:12px;background:var(--qb-panel)";
+explanationReviewPanel.innerHTML = `<h2>HAI Explanation Review</h2><p>Explanations flagged by HAI appear here. Reviewing an explanation does not publish a pending question.</p><div id="hai-explanation-review-list"></div>`;
+explainProgress.insertAdjacentElement("afterend", explanationReviewPanel);
+const explanationReviewList = explanationReviewPanel.querySelector("#hai-explanation-review-list");
 
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
@@ -65,84 +73,63 @@ function resetForm() {
 }
 
 function validate(data) {
-  return data.subject &&
-    data.topic &&
-    data.question &&
-    data.options.length === 4 &&
-    data.options.every(o => o.trim()) &&
+  return data.subject && data.topic && data.question &&
+    data.options.length === 4 && data.options.every(o => o.trim()) &&
     data.explanation &&
-    Number.isInteger(data.difficulty) &&
-    data.difficulty >= 1 &&
-    data.difficulty <= 7 &&
-    Number.isInteger(data.answerIndex) &&
-    data.answerIndex >= 0 &&
-    data.answerIndex <= 3;
+    Number.isInteger(data.difficulty) && data.difficulty >= 1 && data.difficulty <= 7 &&
+    Number.isInteger(data.answerIndex) && data.answerIndex >= 0 && data.answerIndex <= 3;
 }
 
 function collect() {
   return {
-    subject: $('subject').value.trim(),
-    topic: $('topic').value.trim(),
-    question: $('question').value.trim(),
-    difficulty: Number($('difficulty').value),
-    sourceType: $('sourceType').value,
-    sourceDetails: $('sourceDetails').value.trim(),
-    syllabusObjective: $('syllabusObjective').value.trim(),
-    verified: $('verified').checked,
+    subject: $("subject").value.trim(),
+    topic: $("topic").value.trim(),
+    question: $("question").value.trim(),
+    difficulty: Number($("difficulty").value),
+    sourceType: $("sourceType").value,
+    sourceDetails: $("sourceDetails").value.trim(),
+    syllabusObjective: $("syllabusObjective").value.trim(),
+    verified: $("verified").checked,
     options: [0,1,2,3].map(i => $(`option${i}`).value.trim()),
-    answerIndex: Number($('answerIndex').value),
-    explanation: $('explanation').value.trim()
+    answerIndex: Number($("answerIndex").value),
+    explanation: $("explanation").value.trim()
   };
 }
 
 const variantCounters = new Map();
 
 function render() {
-  const search = $('search').value.trim().toLowerCase();
-
+  const search = $("search").value.trim().toLowerCase();
   const entries = Object.entries(bank)
-    .filter(([id,q]) =>
-      q &&
-      typeof q === 'object' &&
-      ([id,q.subject,q.topic,q.question,...(q.options||[])].join(' ').toLowerCase().includes(search))
-    )
-    .sort((a,b) =>
-      String(b[1].createdAt||'').localeCompare(String(a[1].createdAt||''))
-    );
+    .filter(([id,q]) => q && typeof q === "object" &&
+      ([id,q.subject,q.topic,q.question,...(q.options||[])].join(" ").toLowerCase().includes(search)))
+    .sort((a,b) => String(b[1].createdAt||"").localeCompare(String(a[1].createdAt||"")));
 
-  $('question-count').textContent =
-    `${entries.length} shown · ${Object.keys(bank).length} total`;
+  $("question-count").textContent = `${entries.length} shown · ${Object.keys(bank).length} total`;
 
   if (!entries.length) {
-    $('question-list').innerHTML =
-      '<div class="empty-list">No questions match your search.</div>';
+    $("question-list").innerHTML = '<div class="empty-list">No questions match your search.</div>';
     return;
   }
 
-  $('question-list').innerHTML = entries.map(([id,q]) => {
+  $("question-list").innerHTML = entries.map(([id,q]) => {
     const validOptions = Array.isArray(q.options) ? q.options : [];
-    const status = q.verified === true
-      ? 'Published'
-      : 'Unverified · excluded from practice';
+    const status = q.verified === true ? "Published" : "Unverified · excluded from practice";
 
     return `<article class="qb-question" data-id="${esc(id)}">
       <div class="question-card-head">
         <div class="question-tags">
-          <span class="section-tag">${esc(q.subject||'No subject')}</span>
-          <span class="section-tag">${esc(q.topic||'No topic')}</span>
-          <span class="section-tag">Level ${esc(q.difficulty||'?')}</span>
+          <span class="section-tag">${esc(q.subject||"No subject")}</span>
+          <span class="section-tag">${esc(q.topic||"No topic")}</span>
+          <span class="section-tag">Level ${esc(q.difficulty||"?")}</span>
           <span class="section-tag">${status}</span>
         </div>
         <button class="btn collapse-toggle" type="button" aria-expanded="false">Show details</button>
       </div>
-      <p class="question-preview">${esc(q.question||'Question text unavailable')}</p>
+      <p class="question-preview">${esc(q.question||"Question text unavailable")}</p>
       <div class="question-details" hidden>
-        <ol type="A" class="question-options">
-          ${validOptions.map((o,i)=>`<li>${i===Number(q.answerIndex)?'<strong class="correct-answer">':''}${esc(o)}${i===Number(q.answerIndex)?'</strong>':''}</li>`).join('')}
-        </ol>
-        <p class="question-explanation">
-          <strong>Explanation:</strong> ${esc(q.explanation||'Not provided')}
-        </p>
+        <ol type="A" class="question-options">${validOptions.map((o,i)=>`<li>${i===Number(q.answerIndex)?'<strong class="correct-answer">':''}${esc(o)}${i===Number(q.answerIndex)?'</strong>':''}</li>`).join("")}</ol>
+        <p class="question-explanation"><strong>Explanation:</strong> ${esc(q.explanation||"Not provided")}</p>
         <div class="form-actions">
           <button class="btn edit-q" type="button">Edit</button>
           <button class="btn collapse-create" type="button">Create variant</button>
@@ -151,93 +138,86 @@ function render() {
         <div class="collapse-preview" hidden aria-live="polite"></div>
       </div>
     </article>`;
-  }).join('');
+  }).join("");
 
-  $('question-list').querySelectorAll('.collapse-toggle').forEach(btn =>
-    btn.addEventListener('click', () => {
-      const details = btn.closest('.qb-question').querySelector('.question-details');
-      const opening = details.hidden;
-      details.hidden = !opening;
-      btn.textContent = opening ? 'Hide details' : 'Show details';
-      btn.setAttribute('aria-expanded', String(opening));
-    })
-  );
+  $("question-list").querySelectorAll(".collapse-toggle").forEach(btn => btn.addEventListener("click", () => {
+    const details = btn.closest(".qb-question").querySelector(".question-details");
+    const opening = details.hidden;
+    details.hidden = !opening;
+    btn.textContent = opening ? "Hide details" : "Show details";
+    btn.setAttribute("aria-expanded", String(opening));
+  }));
 
-  $('question-list').querySelectorAll('.collapse-create').forEach(btn =>
-    btn.addEventListener('click', () => {
-      const card = btn.closest('[data-id]');
+  $("question-list").querySelectorAll(".collapse-create").forEach(btn =>
+    btn.addEventListener("click", () => {
+      const card = btn.closest("[data-id]");
       const id = card?.dataset.id;
       const q = bank[id];
-      const preview = card?.querySelector('.collapse-preview');
+      const preview = card?.querySelector(".collapse-preview");
 
       if (!q || !preview || !Array.isArray(q.options) || q.options.length !== 4) {
-        message('This question cannot be transformed: invalid source record.', true);
+        message("This question cannot be transformed: invalid source record.", true);
         return;
       }
 
       const choice = prompt(
-        'ALGORITHM COLLAPSE\n\n' +
-        'Choose a transformation:\n\n' +
-        '1 — Answer Rotation\n' +
-        '2 — Structural Collapse\n' +
-        '3 — Context Collapse\n' +
-        '4 — Distractor Mutation\n\n' +
-        'Enter 1, 2, 3 or 4:',
-        '1'
+        "ALGORITHM COLLAPSE\n\n" +
+        "Choose a transformation:\n\n" +
+        "1 — Answer Rotation\n" +
+        "2 — Structural Collapse\n" +
+        "3 — Context Collapse\n" +
+        "4 — Distractor Mutation\n\n" +
+        "Enter 1, 2, 3 or 4:",
+        "1"
       );
 
       if (choice === null) return;
-
       const mode = choice.trim();
       const config = {};
 
-      if (!['1', '2', '3', '4'].includes(mode)) {
-        message('Invalid transformation selection.', true);
+      if (!["1","2","3","4"].includes(mode)) {
+        message("Invalid transformation selection.", true);
         return;
       }
 
-      if (mode === '2' || mode === '3') {
+      if (mode === "2" || mode === "3") {
         const rewrite = prompt(
-          mode === '2'
-            ? 'Enter the structurally rewritten question. Preserve its original meaning.'
-            : 'Enter the new situational question. It must test the same underlying concept.'
+          mode === "2"
+            ? "Enter the structurally rewritten question. Preserve its original meaning."
+            : "Enter the new situational question. It must test the same underlying concept."
         );
 
         if (rewrite === null || !rewrite.trim()) {
-          message('Transformation cancelled or empty.', true);
+          message("Transformation cancelled or empty.", true);
           return;
         }
 
-        config.rewriteType = mode === '2'
-          ? 'structural_collapse'
-          : 'context_collapse';
+        config.rewriteType = mode === "2" ? "structural_collapse" : "context_collapse";
         config.questionRewrite = rewrite.trim();
       }
 
-      if (mode === '4') {
+      if (mode === "4") {
         const candidates = [];
 
         for (let i = 0; i < 4; i++) {
           if (i === Number(q.answerIndex)) continue;
 
           const replacement = prompt(
-            `Replace distractor ${String.fromCharCode(65 + i)}:\n\n` +
+            `Replace distractor ${String.fromCharCode(65+i)}:\n\n` +
             `Original: ${q.options[i]}\n\n` +
-            'Enter a replacement, or leave blank to keep the original.'
+            "Enter a replacement, or leave blank to keep the original."
           );
 
           if (replacement === null) {
-            message('Distractor mutation cancelled.');
+            message("Distractor mutation cancelled.");
             return;
           }
 
-          if (replacement.trim()) {
-            candidates.push({ sourceIndex: i, text: replacement.trim() });
-          }
+          if (replacement.trim()) candidates.push({ sourceIndex: i, text: replacement.trim() });
         }
 
         if (!candidates.length) {
-          message('No distractors were changed.', true);
+          message("No distractors were changed.", true);
           return;
         }
 
@@ -251,16 +231,16 @@ function render() {
         variantCounters.set(id, next);
 
         const transformationNames = {
-          answer_rotation: 'Answer Rotation',
-          presentation_wrapper: 'Presentation Wrapper',
-          structural_collapse: 'Structural Collapse',
-          context_collapse: 'Context Collapse',
-          distractor_mutation: 'Distractor Mutation'
+          answer_rotation: "Answer Rotation",
+          presentation_wrapper: "Presentation Wrapper",
+          structural_collapse: "Structural Collapse",
+          context_collapse: "Context Collapse",
+          distractor_mutation: "Distractor Mutation"
         };
 
         const applied = variant.transformation
           .map(type => transformationNames[type] || type)
-          .join(' · ');
+          .join(" · ");
 
         preview.hidden = false;
         preview.innerHTML = `
@@ -270,21 +250,21 @@ function render() {
           </div>
           <p class="variant-question">${esc(variant.question)}</p>
           <ol type="A" class="question-options">
-            ${variant.options.map((option, i) => `
+            ${variant.options.map((option,i)=>`
               <li>
-                ${i === variant.answerIndex ? '<strong class="correct-answer">' : ''}
+                ${i===variant.answerIndex?'<strong class="correct-answer">':''}
                 ${esc(option)}
-                ${i === variant.answerIndex ? '</strong>' : ''}
+                ${i===variant.answerIndex?"</strong>":""}
               </li>
-            `).join('')}
+            `).join("")}
           </ol>
           <p class="question-explanation">
             <strong>Explanation:</strong>
-            ${esc(variant.explanation || 'Not provided')}
+            ${esc(variant.explanation||"Not provided")}
           </p>
           <p class="variant-note">
             <strong>Transformations:</strong> ${esc(applied)}<br>
-            <strong>Integrity:</strong> ${variant.validation.valid ? 'Passed' : 'Failed'}<br>
+            <strong>Integrity:</strong> ${variant.validation.valid?"Passed":"Failed"}<br>
             Original answer preserved. Original question record untouched.
           </p>
           <p class="variant-note">
@@ -301,71 +281,64 @@ function render() {
           </small>
         `;
 
-        preview.querySelector('.copy-variant').addEventListener('click', async () => {
+        preview.querySelector(".copy-variant").addEventListener("click", async () => {
           try {
             await navigator.clipboard.writeText(formatVariantForCopy(variant));
-            message('Variant copied. Original remains unchanged.');
+            message("Variant copied. Original remains unchanged.");
           } catch {
-            message('Clipboard access blocked. Copy the preview manually.', true);
+            message("Clipboard access blocked. Copy the preview manually.", true);
           }
         });
 
-        preview.querySelector('.close-variant').addEventListener('click', () => {
+        preview.querySelector(".close-variant").addEventListener("click", () => {
           preview.hidden = true;
-          preview.innerHTML = '';
+          preview.innerHTML = "";
         });
 
         message(`Variant ${next} generated. Integrity checks passed.`);
       } catch (error) {
-        message('Could not create variant: ' + error.message, true);
+        message("Could not create variant: " + error.message, true);
       }
     })
   );
 
-  $('question-list').querySelectorAll('.edit-q').forEach(btn =>
-    btn.addEventListener('click', () => {
-      const id = btn.closest('[data-id]').dataset.id;
-      const q = bank[id];
-      editId = id;
+  $("question-list").querySelectorAll(".edit-q").forEach(btn => btn.addEventListener("click", () => {
+    const id = btn.closest("[data-id]").dataset.id;
+    const q = bank[id];
+    editId = id;
 
-      $('subject').value = q.subject || '';
-      $('topic').value = q.topic || '';
-      $('question').value = q.question || '';
-      $('difficulty').value = String(q.difficulty || 3);
-      $('sourceType').value = q.sourceType || 'original';
-      $('sourceDetails').value = q.sourceDetails || '';
-      $('syllabusObjective').value = q.syllabusObjective || '';
+    $("subject").value = q.subject || "";
+    $("topic").value = q.topic || "";
+    $("question").value = q.question || "";
+    $("difficulty").value = String(q.difficulty || 3);
+    $("sourceType").value = q.sourceType || "original";
+    $("sourceDetails").value = q.sourceDetails || "";
+    $("syllabusObjective").value = q.syllabusObjective || "";
 
-      for (let i = 0; i < 4; i++) {
-        $(`option${i}`).value = q.options?.[i] || '';
-      }
+    for (let i = 0; i < 4; i++) $(`option${i}`).value = q.options?.[i] || "";
 
-      $('answerIndex').value = String(q.answerIndex ?? 0);
-      $('verified').checked = q.verified === true;
-      $('explanation').value = q.explanation || '';
+    $("answerIndex").value = String(q.answerIndex ?? 0);
+    $("verified").checked = q.verified === true;
+    $("explanation").value = q.explanation || "";
 
-      $('form-heading').textContent = 'Edit question';
-      $('save-button').textContent = 'Save changes';
-      $('cancel-edit').style.display = 'inline-flex';
+    $("form-heading").textContent = "Edit question";
+    $("save-button").textContent = "Save changes";
+    $("cancel-edit").style.display = "inline-flex";
+    message("Editing question. Review its publication status before saving.");
+    $("question-form").scrollIntoView({behavior:"smooth",block:"start"});
+  }));
 
-      message('Editing question. Review its publication status before saving.');
-      $('question-form').scrollIntoView({behavior:'smooth',block:'start'});
-    })
-  );
+  $("question-list").querySelectorAll(".delete-q").forEach(btn => btn.addEventListener("click", async () => {
+    const id = btn.closest("[data-id]").dataset.id;
+    if (!confirm("Delete this question from the published bank?")) return;
 
-  $('question-list').querySelectorAll('.delete-q').forEach(btn =>
-    btn.addEventListener('click', async () => {
-      const id = btn.closest('[data-id]').dataset.id;
-      if (!confirm('Delete this question from the published bank?')) return;
-
-      try {
-        await remove(ref(database, `questionBank/${id}`));
-        message('Question deleted.');
-      } catch (e) {
-        message('Delete failed: ' + e.message, true);
-      }
-    })
-  );
+    try {
+      await remove(ref(database, `questionBank/${id}`));
+      message("Question deleted.");
+    } catch (e) {
+      message("Delete failed: " + e.message, true);
+    }
+  }));
 }
 
 async function materialRequest(url, method="GET", body=null) {
@@ -374,16 +347,11 @@ async function materialRequest(url, method="GET", body=null) {
   }
 
   const token = await auth.currentUser.getIdToken();
-  const headers = {
-    Authorization: `Bearer ${token}`,
-    apikey: SUPABASE_PUBLISHABLE_KEY
-  };
+  const headers = {Authorization:`Bearer ${token}`,apikey:SUPABASE_PUBLISHABLE_KEY};
+  const options = {method,headers};
 
-  const options = {method, headers};
-
-  if (body instanceof FormData) {
-    options.body = body;
-  } else if (body !== null) {
+  if (body instanceof FormData) options.body = body;
+  else if (body !== null) {
     headers["Content-Type"] = "application/json";
     options.body = JSON.stringify(body);
   }
@@ -392,11 +360,8 @@ async function materialRequest(url, method="GET", body=null) {
   const text = await response.text();
   let result = {};
 
-  try {
-    result = text ? JSON.parse(text) : {};
-  } catch {
-    result = {message:text};
-  }
+  try { result = text ? JSON.parse(text) : {}; }
+  catch { result = {message:text}; }
 
   if (!response.ok || result.success === false) {
     throw new Error(result.message || result.error || `Request failed (${response.status}).`);
@@ -405,7 +370,7 @@ async function materialRequest(url, method="GET", body=null) {
   return result;
 }
 
-function uploadMessage(text, error=false) {
+function uploadMessage(text,error=false) {
   if (!uploadStatus) return;
   uploadStatus.textContent = text;
   uploadStatus.className = error ? "error" : "success";
@@ -421,7 +386,7 @@ function renderMaterials(items) {
     const e = m.extraction || {};
     const status = m.status || "unknown";
     const ex = e.extraction_status || "not extracted";
-    const size = (Number(m.file_size || 0) / (1024 * 1024)).toFixed(2);
+    const size = (Number(m.file_size||0)/(1024*1024)).toFixed(2);
     const date = m.created_at ? new Date(m.created_at).toLocaleDateString() : "Unknown";
 
     let action = status !== "published"
@@ -431,25 +396,24 @@ function renderMaterials(items) {
         : "";
 
     return `<article class="material-item" style="border:1px solid var(--qb-line);border-radius:13px;padding:13px;margin:10px 0">
-      <h4>${esc(m.title || "Untitled material")}</h4>
+      <h4>${esc(m.title||"Untitled material")}</h4>
       <p class="draft-meta">
-        Subject: ${esc(m.subject || "—")} · Topic: ${esc(m.topic || "—")}<br>
-        File: ${esc(m.original_filename || "—")} · ${size} MB · ${esc(date)}<br>
-        ${e ? `${Number(e.page_count || 0)} pages · ${Number(e.character_count || 0).toLocaleString()} characters` : "Text not extracted"}
+        Subject: ${esc(m.subject||"—")} · Topic: ${esc(m.topic||"—")}<br>
+        File: ${esc(m.original_filename||"—")} · ${size} MB · ${esc(date)}<br>
+        ${e?`${Number(e.page_count||0)} pages · ${Number(e.character_count||0).toLocaleString()} characters`:"Text not extracted"}
       </p>
       <span class="section-tag">Review: ${esc(status)}</span>
       <span class="section-tag">Extraction: ${esc(ex)}</span>
-      ${e?.extraction_status === "needs_ocr" ? '<p class="error">OCR may be required for this scanned document.</p>' : ''}
+      ${e?.extraction_status==="needs_ocr"?'<p class="error">OCR may be required for this scanned document.</p>':""}
       <div class="form-actions">${action}</div>
     </article>`;
   }).join("");
 
   materialsList.querySelectorAll(".approve-material").forEach(b =>
-    b.addEventListener("click", () => approveAndExtract(b.dataset.id, b))
+    b.addEventListener("click", () => approveAndExtract(b.dataset.id,b))
   );
-
   materialsList.querySelectorAll(".extract-material").forEach(b =>
-    b.addEventListener("click", () => extractMaterial(b.dataset.id, b))
+    b.addEventListener("click", () => extractMaterial(b.dataset.id,b))
   );
 }
 
@@ -461,119 +425,168 @@ async function loadMaterials() {
     const result = await materialRequest(MATERIALS_API_URL);
     renderMaterials(result.materials || []);
   } catch (e) {
-    materialsList.innerHTML =
-      `<div class="empty-list">Could not load textbooks: ${esc(e.message)}</div>`;
+    materialsList.innerHTML = `<div class="empty-list">Could not load textbooks: ${esc(e.message)}</div>`;
   }
 }
 
-async function approveAndExtract(id, button) {
+async function approveAndExtract(id,button) {
   if (!confirm("Approve this textbook and begin extraction?")) return;
-
   button.disabled = true;
   button.textContent = "Approving...";
 
   try {
-    await materialRequest(MATERIALS_API_URL, "PATCH", {materialId:id});
+    await materialRequest(MATERIALS_API_URL,"PATCH",{materialId:id});
     button.textContent = "Extracting...";
-
-    const result = await materialRequest(EXTRACT_MATERIAL_URL, "POST", {materialId:id});
+    const result = await materialRequest(EXTRACT_MATERIAL_URL,"POST",{materialId:id});
     const e = result.extraction || {};
 
     uploadMessage(
-      e.extractionStatus === "needs_ocr"
+      e.extractionStatus==="needs_ocr"
         ? "Approved, but the text is sparse; OCR may be required."
-        : `Text extraction completed (${Number(e.pageCount || 0)} pages).`,
-      e.extractionStatus === "needs_ocr"
+        : `Text extraction completed (${Number(e.pageCount||0)} pages).`,
+      e.extractionStatus==="needs_ocr"
     );
 
     await loadMaterials();
   } catch (e) {
-    uploadMessage("Approval/extraction failed: " + e.message, true);
+    uploadMessage("Approval/extraction failed: " + e.message,true);
     await loadMaterials();
   } finally {
     button.disabled = false;
   }
 }
 
-async function extractMaterial(id, button) {
+async function extractMaterial(id,button) {
   button.disabled = true;
   button.textContent = "Extracting...";
 
   try {
-    const result = await materialRequest(EXTRACT_MATERIAL_URL, "POST", {materialId:id});
+    const result = await materialRequest(EXTRACT_MATERIAL_URL,"POST",{materialId:id});
     const e = result.extraction || {};
-
     uploadMessage(
-      e.extractionStatus === "needs_ocr"
+      e.extractionStatus==="needs_ocr"
         ? "Extraction finished; OCR may be required."
         : "Text extraction completed.",
-      e.extractionStatus === "needs_ocr"
+      e.extractionStatus==="needs_ocr"
     );
-
     await loadMaterials();
   } catch (e) {
-    uploadMessage("Extraction failed: " + e.message, true);
+    uploadMessage("Extraction failed: " + e.message,true);
     await loadMaterials();
   } finally {
     button.disabled = false;
   }
 }
 
-materialUploadForm?.addEventListener("submit", async e => {
+materialUploadForm?.addEventListener("submit",async e => {
   e.preventDefault();
-
   if (!admin) {
-    uploadMessage("Administrator access required.", true);
+    uploadMessage("Administrator access required.",true);
     return;
   }
 
   const file = materialFileInput.files?.[0];
-
   if (!file) {
-    uploadMessage("Choose a PDF first.", true);
+    uploadMessage("Choose a PDF first.",true);
     return;
   }
 
   if (file.type !== "application/pdf" || !file.name.toLowerCase().endsWith(".pdf")) {
-    uploadMessage("Only PDF files are accepted.", true);
+    uploadMessage("Only PDF files are accepted.",true);
     return;
   }
 
-  if (file.size < 1 || file.size > 20 * 1024 * 1024) {
-    uploadMessage("File must be between 1 byte and 20 MB.", true);
+  if (file.size < 1 || file.size > 20*1024*1024) {
+    uploadMessage("File must be between 1 byte and 20 MB.",true);
     return;
   }
 
   const fd = new FormData();
-  fd.append("title", document.getElementById("material-title").value.trim());
-  fd.append("subject", document.getElementById("material-subject").value.trim());
-  fd.append("topic", document.getElementById("material-topic").value.trim());
-  fd.append("submission_notes", document.getElementById("material-notes").value.trim());
-  fd.append("file", file);
+  fd.append("title",document.getElementById("material-title").value.trim());
+  fd.append("subject",document.getElementById("material-subject").value.trim());
+  fd.append("topic",document.getElementById("material-topic").value.trim());
+  fd.append("submission_notes",document.getElementById("material-notes").value.trim());
+  fd.append("file",file);
 
   uploadButton.disabled = true;
   uploadMessage("Uploading securely...");
 
   try {
-    const result = await materialRequest(MATERIALS_API_URL, "POST", fd);
+    const result = await materialRequest(MATERIALS_API_URL,"POST",fd);
     uploadMessage(result.message || "Textbook uploaded; awaiting review.");
     materialUploadForm.reset();
     await loadMaterials();
   } catch (err) {
-    uploadMessage("Upload failed: " + err.message, true);
+    uploadMessage("Upload failed: " + err.message,true);
   } finally {
     uploadButton.disabled = false;
   }
 });
 
-refreshMaterialsButton?.addEventListener("click", loadMaterials);
+refreshMaterialsButton?.addEventListener("click",loadMaterials);
 
-/* HAI EXPLANATION BRIDGE
-   Reads published questions with missing explanations.
-   Sends each question to HAI.
-   Saves generated explanations to the same Firebase question record.
-   Does not alter the question, options, answer index or publication status.
-*/
+function renderExplanationReview() {
+  const items = [
+    ...Object.entries(bank)
+      .filter(([id,q]) => q && q.explanationStatus === "needs_review")
+      .map(([id,q]) => ({id,path:`questionBank/${id}`,q,location:"Published question"})),
+    ...Object.entries(pendingQuestionsForExplanationReview)
+      .filter(([id,q]) => q && q.explanationStatus === "needs_review")
+      .map(([id,q]) => ({id,path:`pendingQuestions/${id}`,q,location:"Final Approval Queue"}))
+  ];
+
+  if (!items.length) {
+    explanationReviewList.innerHTML = '<p class="empty-list">No HAI explanations currently require review.</p>';
+    return;
+  }
+
+  explanationReviewList.innerHTML = items.map(item => {
+    const q = item.q;
+    const explanation = q.suggestedExplanation || q.explanation || "";
+    const answer = Array.isArray(q.options) ? q.options[Number(q.answerIndex)] : "";
+
+    return `<article class="hai-explanation-review-item" data-path="${esc(item.path)}" style="padding:12px;margin:10px 0;border:1px solid var(--qb-line);border-radius:10px">
+      <p><strong>${esc(q.subject||"Subject")} · ${esc(q.topic||"Topic")}</strong> <span class="section-tag">${esc(item.location)}</span></p>
+      <p>${esc(q.question||"Question unavailable")}</p>
+      <p><strong>Correct answer:</strong> ${esc(answer||"Not available")}</p>
+      <p><strong>Review note:</strong> ${esc((q.explanationUncertainties||[]).join(" · ") || (q.suggestedExplanation ? "HAI flagged a possible answer-key inconsistency." : "HAI marked this explanation for review."))}</p>
+      <label>Explanation</label>
+      <textarea class="hai-review-text" style="width:100%;min-height:110px">${esc(explanation)}</textarea>
+      <p class="meta">Generated by ${esc(q.explanationProvider||"HAI")} · ${esc(q.explanationModel||"model not recorded")} · Confidence: ${esc(q.explanationConfidence||"not recorded")}</p>
+      <button type="button" class="btn btn-primary hai-mark-reviewed">Save as reviewed</button>
+    </article>`;
+  }).join("");
+
+  explanationReviewList.querySelectorAll(".hai-mark-reviewed").forEach(button =>
+    button.addEventListener("click",async () => {
+      const card = button.closest(".hai-explanation-review-item");
+      const explanation = card.querySelector(".hai-review-text").value.trim();
+
+      if (!explanation) {
+        message("An explanation is required before marking it reviewed.",true);
+        return;
+      }
+
+      button.disabled = true;
+
+      try {
+        await update(ref(database,card.dataset.path),{
+          explanation,
+          suggestedExplanation:null,
+          explanationStatus:"reviewed",
+          explanationReviewedAt:Date.now(),
+          explanationReviewedBy:admin.uid
+        });
+
+        message("Explanation saved as reviewed. A pending question remains in the Final Approval Queue until you approve it.");
+      } catch (error) {
+        message("Could not save reviewed explanation: " + error.message,true);
+      } finally {
+        button.disabled = false;
+      }
+    })
+  );
+}
 
 async function generateMissingExplanations() {
   if (!admin || auth.currentUser?.uid !== ADMIN_UID) {
@@ -582,32 +595,32 @@ async function generateMissingExplanations() {
 
   if (explanationRunActive) return;
 
-  const candidates = Object.entries(bank).filter(([id, q]) =>
-    q &&
-    q.verified === true &&
-    typeof q.question === "string" &&
-    q.question.trim() &&
-    Array.isArray(q.options) &&
-    q.options.length === 4 &&
+  const isEligible = q =>
+    q && typeof q.question === "string" && q.question.trim() &&
+    Array.isArray(q.options) && q.options.length === 4 &&
     q.options.every(x => typeof x === "string" && x.trim()) &&
     Number.isInteger(Number(q.answerIndex)) &&
-    Number(q.answerIndex) >= 0 &&
-    Number(q.answerIndex) <= 3 &&
-    !String(q.explanation || "").trim()
-  );
+    Number(q.answerIndex) >= 0 && Number(q.answerIndex) <= 3 &&
+    !String(q.explanation||"").trim() &&
+    !String(q.suggestedExplanation||"").trim();
+
+  const candidates = [
+    ...Object.entries(bank)
+      .filter(([id,q]) => q && q.verified === true && isEligible(q))
+      .map(([id]) => ({id,path:`questionBank/${id}`,source:"published"})),
+    ...Object.entries(pendingQuestionsForExplanationReview)
+      .filter(([id,q]) => q && q.reviewStatus === "pending_review" && isEligible(q))
+      .map(([id]) => ({id,path:`pendingQuestions/${id}`,source:"pending"}))
+  ];
 
   const total = candidates.length;
 
   if (!total) {
-    explainProgress.textContent =
-      "No published questions with missing explanations were found.";
+    explainProgress.textContent = "No eligible published or pending questions with missing explanations were found.";
     return;
   }
 
-  if (!confirm(
-    `HAI will process ${total} published questions without explanations. ` +
-    `Existing questions, options, answers and verification statuses will not be changed. Continue?`
-  )) return;
+  if (!confirm(`HAI will process ${total} eligible questions: published questions and questions waiting in the Final Approval Queue. Existing question text, options, answers and publication status will not be changed. Continue?`)) return;
 
   explanationRunActive = true;
   explainButton.disabled = true;
@@ -616,190 +629,174 @@ async function generateMissingExplanations() {
 
   try {
     for (let i = 0; i < candidates.length; i++) {
-      const [id, snapshot] = candidates[i];
+      const {id,path,source} = candidates[i];
 
-      explainProgress.textContent =
-        `HAI explanation ${i + 1}/${total} · Generated ${generated} · Review ${review} · Failed ${failed}`;
+      explainProgress.textContent = `HAI explanation ${i+1}/${total} (${source}) · Generated ${generated} · Review ${review} · Failed ${failed}`;
 
       try {
-        const live = bank[id];
+        const live = source === "published"
+          ? bank[id]
+          : pendingQuestionsForExplanationReview[id];
 
-        if (
-          !live ||
-          live.verified !== true ||
-          String(live.explanation || "").trim()
-        ) {
+        if (!live ||
+            (source === "published" && live.verified !== true) ||
+            (source === "pending" && live.reviewStatus !== "pending_review") ||
+            String(live.explanation||"").trim() ||
+            String(live.suggestedExplanation||"").trim()) {
           continue;
         }
 
         const token = await auth.currentUser.getIdToken();
 
-        const response = await fetch(HAI_EXPLAIN_URL, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`
+        const response = await fetch(HAI_EXPLAIN_URL,{
+          method:"POST",
+          headers:{
+            "Content-Type":"application/json",
+            Authorization:`Bearer ${token}`
           },
-          body: JSON.stringify({
-            questionId: id,
-            subject: String(live.subject || "Unspecified"),
-            topic: String(live.topic || "Unspecified"),
-            question: live.question,
-            options: live.options,
-            answerIndex: Number(live.answerIndex),
-            syllabusObjective: String(live.syllabusObjective || "")
+          body:JSON.stringify({
+            questionId:id,
+            subject:String(live.subject||"Unspecified"),
+            topic:String(live.topic||"Unspecified"),
+            question:live.question,
+            options:live.options,
+            answerIndex:Number(live.answerIndex),
+            syllabusObjective:String(live.syllabusObjective||"")
           })
         });
 
         const result = await response.json().catch(() => ({}));
 
         if (!response.ok) {
-          throw new Error(
-            result.detail ||
-            result.message ||
-            `HAI request failed (${response.status})`
-          );
+          throw new Error(result.detail || result.message || `HAI request failed (${response.status})`);
         }
 
-        if (
-          result.status !== "success" ||
-          result.questionId !== id ||
-          !String(result.explanation || "").trim()
-        ) {
+        if (result.status !== "success" ||
+            result.questionId !== id ||
+            !String(result.explanation||"").trim()) {
           throw new Error("HAI returned an invalid or mismatched explanation.");
         }
 
         // Re-check the live record immediately before writing.
         // Never overwrite an explanation added during generation.
-        const latest = bank[id];
+        const latest = source === "published"
+          ? bank[id]
+          : pendingQuestionsForExplanationReview[id];
 
-        if (
-          !latest ||
-          latest.verified !== true ||
-          String(latest.explanation || "").trim()
-        ) {
+        if (!latest ||
+            (source === "published" && latest.verified !== true) ||
+            (source === "pending" && latest.reviewStatus !== "pending_review") ||
+            String(latest.explanation||"").trim() ||
+            String(latest.suggestedExplanation||"").trim()) {
           continue;
         }
 
         const metadata = {
-          explanationConfidence: result.confidence || "low",
-          explanationProvider: result.provider || "HAI",
-          explanationModel: result.model || "unknown",
-          explanationGeneratedAt: Date.now(),
-          explanationUncertainties: Array.isArray(result.uncertainties)
-            ? result.uncertainties.slice(0, 10)
+          explanationConfidence:result.confidence||"low",
+          explanationProvider:result.provider||"HAI",
+          explanationModel:result.model||"unknown",
+          explanationGeneratedAt:Date.now(),
+          explanationUncertainties:Array.isArray(result.uncertainties)
+            ? result.uncertainties.slice(0,10)
             : []
         };
 
         if (result.answerKeyConsistent === false) {
-          await update(ref(database, `questionBank/${id}`), {
+          await update(ref(database,path),{
             ...metadata,
-            suggestedExplanation: result.explanation,
-            explanationStatus: "needs_review"
+            suggestedExplanation:result.explanation,
+            explanationStatus:"needs_review"
           });
-
           review++;
         } else {
-          await update(ref(database, `questionBank/${id}`), {
+          await update(ref(database,path),{
             ...metadata,
-            explanation: result.explanation,
-            explanationStatus: result.answerKeyConsistent === true
+            explanation:result.explanation,
+            explanationStatus:result.answerKeyConsistent === true
               ? "generated_unverified"
               : "needs_review"
           });
 
-          if (result.answerKeyConsistent === true) {
-            generated++;
-          } else {
-            review++;
-          }
+          if (result.answerKeyConsistent === true) generated++;
+          else review++;
         }
       } catch (error) {
         failed++;
-        console.error("HAI explanation failed for question", id, error);
+        console.error("HAI explanation failed for question",id,error);
       }
 
-      explainProgress.textContent =
-        `HAI explanation ${i + 1}/${total} · Generated ${generated} · Review ${review} · Failed ${failed}`;
+      explainProgress.textContent = `HAI explanation ${i+1}/${total} (${source}) · Generated ${generated} · Review ${review} · Failed ${failed}`;
     }
 
-    explainProgress.textContent =
-      `Finished this run. Generated ${generated}; flagged for review ${review}; failed ${failed}. Failed and review items can be retried after checking them.`;
-
-    message(
-      `HAI explanation run finished: ${generated} generated, ${review} needing review, ${failed} failed.`,
-      failed > 0 || review > 0
-    );
+    explainProgress.textContent = `Finished this run. Generated ${generated}; flagged for review ${review}; failed ${failed}. Both published and pending questions were included where eligible.`;
+    message(`HAI explanation run finished: ${generated} generated, ${review} needing review, ${failed} failed.`,failed > 0 || review > 0);
   } finally {
     explanationRunActive = false;
     explainButton.disabled = false;
   }
 }
 
-explainButton.addEventListener("click", () => {
+explainButton.addEventListener("click",() => {
   generateMissingExplanations().catch(error => {
-    explainProgress.textContent =
-      `Could not start HAI explanation run: ${error.message}`;
-
-    message(`HAI explanation error: ${error.message}`, true);
+    explainProgress.textContent = `Could not start HAI explanation run: ${error.message}`;
+    message(`HAI explanation error: ${error.message}`,true);
     explanationRunActive = false;
     explainButton.disabled = false;
   });
 });
 
-/* AUTHENTICATION AND QUESTION BANK LISTENER */
-
-onAuthStateChanged(auth, user => {
+onAuthStateChanged(auth,user => {
   admin = user && user.uid === ADMIN_UID ? user : null;
 
   if (!admin) {
-    $('app-content').style.display = 'none';
+    $("app-content").style.display = "none";
 
     if (stop) {
       stop();
       stop = null;
     }
 
-    if (!user) location.replace('login.html');
+    if (stopPendingExplanationReview) {
+      stopPendingExplanationReview();
+      stopPendingExplanationReview = null;
+    }
+
+    if (!user) location.replace("login.html");
     return;
   }
 
-  $('app-content').style.display = 'block';
-  $('admin-email').textContent = user.email || 'Administrator';
-
+  $("app-content").style.display = "block";
+  $("admin-email").textContent = user.email || "Administrator";
   loadMaterials();
 
   if (stop) stop();
+  if (stopPendingExplanationReview) stopPendingExplanationReview();
 
-  stop = onValue(
-    ref(database, 'questionBank'),
-    snap => {
-      bank = snap.val() || {};
-      render();
-    },
-    err => message('Question bank load failed: ' + err.message, true)
-  );
+  stop = onValue(ref(database,"questionBank"),snap => {
+    bank = snap.val() || {};
+    render();
+    renderExplanationReview();
+  },err => message("Question bank load failed: " + err.message,true));
+
+  stopPendingExplanationReview = onValue(ref(database,"pendingQuestions"),snap => {
+    pendingQuestionsForExplanationReview = snap.val() || {};
+    renderExplanationReview();
+  },err => message("Pending questions load failed: " + err.message,true));
 });
 
-/* QUESTION FORM SAVE */
-
-$('question-form').addEventListener('submit', async e => {
+$("question-form").addEventListener("submit",async e => {
   e.preventDefault();
-
   if (!admin || busy) return;
 
   const data = collect();
 
   if (!validate(data)) {
-    message(
-      'Complete all fields and ensure four non-empty options, a valid answer, and difficulty 1–7.',
-      true
-    );
+    message("Complete all fields and ensure four non-empty options, a valid answer, and difficulty 1–7.",true);
     return;
   }
 
   busy = true;
-  $('save-button').disabled = true;
+  $("save-button").disabled = true;
 
   try {
     const now = Date.now();
@@ -808,78 +805,76 @@ $('question-form').addEventListener('submit', async e => {
       const old = bank[editId] || {};
 
       if (data.verified) {
-        await update(ref(database, `questionBank/${editId}`), {
+        await update(ref(database,`questionBank/${editId}`),{
           ...data,
-          verified: true,
-          reviewStatus: 'published',
-          updatedAt: now,
-          updatedBy: admin.uid
+          verified:true,
+          reviewStatus:"published",
+          updatedAt:now,
+          updatedBy:admin.uid
         });
       } else {
-        const pendingId = push(ref(database, 'pendingQuestions')).key;
+        const pendingId = push(ref(database,"pendingQuestions")).key;
 
-        await update(ref(database), {
-          [`pendingQuestions/${pendingId}`]: {
+        await update(ref(database),{
+          [`pendingQuestions/${pendingId}`]:{
             ...data,
-            sourceType: data.sourceType || 'original',
-            verified: false,
-            reviewStatus: 'pending_review',
-            createdAt: old.createdAt || now,
-            submittedAt: now,
-            updatedAt: now,
-            createdBy: admin.uid,
-            source: 'manual-edit'
+            sourceType:data.sourceType||"original",
+            verified:false,
+            reviewStatus:"pending_review",
+            createdAt:old.createdAt||now,
+            submittedAt:now,
+            updatedAt:now,
+            createdBy:admin.uid,
+            source:"manual-edit"
           },
-          [`questionBank/${editId}`]: null
+          [`questionBank/${editId}`]:null
         });
       }
 
-      message('Question updated.');
+      message("Question updated.");
     } else if (data.verified) {
-      const id = push(ref(database, 'questionBank')).key;
+      const id = push(ref(database,"questionBank")).key;
 
-      await set(ref(database, `questionBank/${id}`), {
+      await set(ref(database,`questionBank/${id}`),{
         ...data,
         id,
-        sourceType: data.sourceType || 'original',
-        verified: true,
-        reviewStatus: 'published',
-        createdAt: now,
-        updatedAt: now,
-        createdBy: admin.uid
+        sourceType:data.sourceType||"original",
+        verified:true,
+        reviewStatus:"published",
+        createdAt:now,
+        updatedAt:now,
+        createdBy:admin.uid
       });
 
-      message('Published question saved.');
+      message("Published question saved.");
     } else {
-      const id = push(ref(database, 'pendingQuestions')).key;
+      const id = push(ref(database,"pendingQuestions")).key;
 
-      await set(ref(database, `pendingQuestions/${id}`), {
+      await set(ref(database,`pendingQuestions/${id}`),{
         ...data,
         id,
-        verified: false,
-        reviewStatus: 'pending_review',
-        createdAt: now,
-        submittedAt: now,
-        updatedAt: now,
-        createdBy: admin.uid,
-        source: 'manual'
+        verified:false,
+        reviewStatus:"pending_review",
+        createdAt:now,
+        submittedAt:now,
+        updatedAt:now,
+        createdBy:admin.uid,
+        source:"manual"
       });
 
-      message('Saved to the private review queue; students cannot see it.');
+      message("Saved to the private review queue; students cannot see it.");
     }
 
     resetForm();
   } catch (err) {
-    message('Save failed: ' + err.message, true);
+    message("Save failed: " + err.message,true);
   } finally {
     busy = false;
-    $('save-button').disabled = false;
+    $("save-button").disabled = false;
   }
 });
 
-/* SEND QUESTION TO HAI PENDING REVIEW */
-
-pendingButton.addEventListener("click", async () => {
+pendingButton.addEventListener("click",async () => {
   if (!admin) return;
 
   const data = collect();
@@ -891,72 +886,61 @@ pendingButton.addEventListener("click", async () => {
   try {
     const token = await auth.currentUser.getIdToken(true);
 
-    const response = await fetch(HAI_PENDING_URL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`
+    const response = await fetch(HAI_PENDING_URL,{
+      method:"POST",
+      headers:{
+        "Content-Type":"application/json",
+        Authorization:`Bearer ${token}`
       },
-      body: JSON.stringify(data)
+      body:JSON.stringify(data)
     });
 
     let result = {};
-
-    try {
-      result = await response.json();
-    } catch {}
+    try { result = await response.json(); } catch {}
 
     if (!response.ok) {
       throw new Error(result.detail || result.message || `HTTP ${response.status}`);
     }
 
     if (result.status === "duplicate_detected") {
-      message("A similar question already exists; it was not submitted.", true);
+      message("A similar question already exists; it was not submitted.",true);
       return;
     }
 
     message("Question sent to private final-review queue. It is not published.");
     resetForm();
   } catch (e) {
-    message("Pending submission failed: " + e.message, true);
+    message("Pending submission failed: " + e.message,true);
   } finally {
     pendingButton.disabled = false;
     $("save-button").disabled = false;
   }
 });
 
-/* REMAINING QUESTION BANK CONTROLS */
+$("cancel-edit").addEventListener("click",resetForm);
+$("search").addEventListener("input",render);
 
-$('cancel-edit').addEventListener('click', resetForm);
-$('search').addEventListener('input', render);
-
-$('show-all-questions')?.addEventListener('click', () => {
-  document.querySelectorAll('.question-details').forEach(el => {
-    el.hidden = false;
-  });
-
-  document.querySelectorAll('.collapse-toggle').forEach(btn => {
-    btn.textContent = 'Hide details';
-    btn.setAttribute('aria-expanded', 'true');
+$("show-all-questions")?.addEventListener("click",() => {
+  document.querySelectorAll(".question-details").forEach(el => {el.hidden=false;});
+  document.querySelectorAll(".collapse-toggle").forEach(btn => {
+    btn.textContent = "Hide details";
+    btn.setAttribute("aria-expanded","true");
   });
 });
 
-$('collapse-all-questions')?.addEventListener('click', () => {
-  document.querySelectorAll('.question-details').forEach(el => {
-    el.hidden = true;
-  });
-
-  document.querySelectorAll('.collapse-toggle').forEach(btn => {
-    btn.textContent = 'Show details';
-    btn.setAttribute('aria-expanded', 'false');
+$("collapse-all-questions")?.addEventListener("click",() => {
+  document.querySelectorAll(".question-details").forEach(el => {el.hidden=true;});
+  document.querySelectorAll(".collapse-toggle").forEach(btn => {
+    btn.textContent = "Show details";
+    btn.setAttribute("aria-expanded","false");
   });
 });
 
-$('logout-button').addEventListener('click', async () => {
+$("logout-button").addEventListener("click",async () => {
   try {
     await signOut(auth);
-    location.replace('login.html');
+    location.replace("login.html");
   } catch (e) {
-    message('Logout failed: ' + e.message, true);
+    message("Logout failed: " + e.message,true);
   }
 });
